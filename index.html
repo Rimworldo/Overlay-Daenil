@@ -1475,7 +1475,12 @@ const Utils = (() => {
 
 /* ---------- Discord Notifier (webhook) ---------- */
 const DiscordNotifier = (() => {
-  const WEBHOOK_URL = 'https://discord.com/api/webhooks/1560313830922518589/dZymhhg1XVCXbz4-A1al5njGqmOp6Voejos0ulJyG2Hee_IGRP0SXkMvnnpwOeTtrgbl';
+  // O site é público: o webhook vem da URL do host (#webhook=...), nunca do código.
+  function webhookUrl(){
+    let url = '';
+    try{ url = (new URLSearchParams(location.hash.slice(1)).get('webhook') || '').trim(); }catch(e){}
+    return /^https:\/\/(?:(?:canary|ptb)\.)?discord(?:app)?\.com\/api\/webhooks\/\d+\/[\w-]+$/.test(url) ? url : '';
+  }
   const STORAGE_KEY = 'streamcanvas_discord_post_enabled';
 
   function isEnabled(){
@@ -1488,7 +1493,8 @@ const DiscordNotifier = (() => {
     return location.origin + location.pathname + '?sala=' + encodeURIComponent(code);
   }
   async function postRoomCode(code){
-    if(!code) return false;
+    const url = webhookUrl();
+    if(!code || !url) return false;
     const payload = {
       content: `O código de hoje é **${code}**\nLink Direto; ${buildJoinUrl(code)}`,
       username: 'Furry Griffin Diz',
@@ -1496,7 +1502,7 @@ const DiscordNotifier = (() => {
       allowed_mentions: { parse: [] }
     };
     try{
-      const res = await fetch(WEBHOOK_URL, {
+      const res = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
@@ -1515,6 +1521,9 @@ const DiscordNotifier = (() => {
     const cb = document.getElementById('discord-post-toggle');
     if(!cb) return;
     cb.checked = isEnabled();
+    const showIfConfigured = () => cb.closest('label').classList.toggle('hidden', !webhookUrl());
+    showIfConfigured();
+    window.addEventListener('hashchange', showIfConfigured);
     cb.addEventListener('change', () => {
       setEnabled(cb.checked);
       if(State.role === 'host'){
