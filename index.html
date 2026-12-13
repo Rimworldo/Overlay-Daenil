@@ -334,7 +334,8 @@ body.host-mode #stage-bounds{display:none !important;}
 body.placing{cursor:crosshair;}
 body.placing #stage{cursor:crosshair;}
 body.placing .el{cursor:crosshair;}
-body.erasing, body.erasing #stage, body.erasing .el{cursor:none !important;}
+body.erasing #stage, body.erasing #stage *{cursor:none !important;}
+body.drawing .el iframe{pointer-events:none !important;} /* desenhar por cima de YouTube/HTML */
 #eraser-cursor{
   position:fixed;left:0;top:0;width:28px;height:28px;
   border:2px solid rgba(255,255,255,0.95);
@@ -344,7 +345,7 @@ body.erasing, body.erasing #stage, body.erasing .el{cursor:none !important;}
   pointer-events:none;z-index:900;
   display:none;transform:translate(-50%,-50%);
 }
-body.erasing #eraser-cursor{display:block;}
+body.erasing #eraser-cursor.over-stage{display:block;}
 
 /* ---------- Elementos ---------- */
 .el{
@@ -2315,7 +2316,7 @@ const Net = (() => {
     HELLO:'hello', STATE_SYNC:'state_sync',
     EL_CREATE:'el_create', EL_UPDATE:'el_update', EL_MOVE:'el_move', EL_MOVE_BATCH:'el_move_batch', EL_REMOVE:'el_remove',
     CLEAR_ALL:'clear_all',
-    STROKE_POINT:'stroke_point', STROKE_END:'stroke_end', ERASE_POINT:'erase_point', STROKES_SYNC:'strokes_sync',
+    STROKE_POINT:'stroke_point', STROKE_END:'stroke_end',
     CURSOR_MOVE:'cursor_move', CURSOR_HIDE:'cursor_hide', CURSOR_CLICK:'cursor_click',
     YT_SYNC:'yt_sync', MEDIA_SYNC:'media_sync', MEDIA_TICK:'media_tick',
     PEER_LEFT:'peer_left',
@@ -3954,10 +3955,7 @@ const Drawing = (() => {
   const ctx = canvas.getContext('2d');
   let strokes = [];
   let cur = null, last = null;
-
-  const scheduleSync = Utils.throttle(() => {
-    Net.send({ type: Net.MSG.STROKES_SYNC, strokes: getSnapshot() });
-  }, 300);
+  let pending = []; // pontos ainda não enviados
 
   function resizeCanvas(){
     const s = document.getElementById('stage');
@@ -3975,134 +3973,84 @@ const Drawing = (() => {
     const c = Utils.getCanvasRect();
     strokes.forEach(s => drawStroke(s, c));
   }
+  // A borracha é um traço como o do pincel, mas que recorta o que já foi desenhado.
+  // Espessura e posição são proporcionais à área visível: apaga igual no Host e nos convidados.
   function drawStroke(s, c){
     if(!s.points || s.points.length < 1) return;
+    const width = s.rel ? s.rel * c.w : s.size;
+    const color = s.erase ? '#000' : s.color;
+    ctx.globalCompositeOperation = s.erase ? 'destination-out' : 'source-over';
     ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-    ctx.strokeStyle = s.color; ctx.lineWidth = s.size;
+    ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = width;
     const X = p => c.x + p.x * c.w;
     const Y = p => c.y + p.y * c.h;
+    ctx.beginPath();
     if(s.points.length === 1){
       const p = s.points[0];
-      ctx.beginPath(); ctx.arc(X(p), Y(p), s.size / 2, 0, Math.PI * 2);
-      ctx.fillStyle = s.color; ctx.fill(); return;
+      ctx.arc(X(p), Y(p), width / 2, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      s.points.forEach((p, i) => {
+        const px = X(p), py = Y(p);
+        if(i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      });
+      ctx.stroke();
     }
-    ctx.beginPath();
-    s.points.forEach((p, i) => {
-      const px = X(p), py = Y(p);
-      if(i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
-    });
-    ctx.stroke();
+    ctx.globalCompositeOperation = 'source-over';
   }
-  function startLocalStroke(x, y, color, size){
-    cur = { id: Utils.uid('stroke'), points: [{x,y}], color, size, userId: State.myUserId };
+  // Envia todos os pontos acumulados, para o traço chegar idêntico aos outros
+  function flushPoints(){
+    if(!cur || !pending.length) return;
+    const points = pending; pending = [];
+    const tip = points[points.length - 1];
+    // cor transparente na borracha: uma versão antiga em cache não pinta nada por engano
+    Net.send({ type: Net.MSG.STROKE_POINT, strokeId: cur.id, x: tip.x, y: tip.y, points,
+      color: cur.erase ? 'transparent' : cur.color, size: cur.size, rel: cur.rel, erase: cur.erase, userId: State.myUserId });
+  }
+  const thrFlush = Utils.throttle(flushPoints, 28);
+  function startLocalStroke(x, y, color, size, erase){
+    const c = Utils.getCanvasRect();
+    cur = { id: Utils.uid('stroke'), points: [{x,y}], color, size, rel: size / c.w, erase: !!erase, userId: State.myUserId };
     strokes.push(cur);
     last = { x, y };
     redrawAll();
-    Net.send({ type: Net.MSG.STROKE_POINT, strokeId: cur.id, x, y, color, size, userId: State.myUserId });
+    pending = [{x,y}];
+    flushPoints();
   }
-  const thrSend = Utils.throttle((id, x, y, c, s) => {
-    Net.send({ type: Net.MSG.STROKE_POINT, strokeId: id, x, y, color: c, size: s, userId: State.myUserId });
-  }, 28);
   function addLocalPoint(x, y){
     if(!cur) return;
     if(last){ const dx = x - last.x, dy = y - last.y; if(Math.sqrt(dx*dx+dy*dy) < 0.0022) return; }
     cur.points.push({x, y}); last = {x, y};
     redrawAll();
-    thrSend(cur.id, x, y, cur.color, cur.size);
+    pending.push({x, y});
+    thrFlush();
   }
   function endLocalStroke(){
     if(!cur) return;
+    flushPoints();
     Net.send({ type: Net.MSG.STROKE_END, strokeId: cur.id });
     cur = null; last = null;
   }
   function receiveStrokePoint(msg){
     let s = strokes.find(x => x.id === msg.strokeId);
-    if(!s){ s = { id: msg.strokeId, points: [], color: msg.color, size: msg.size, userId: msg.userId }; strokes.push(s); }
-    s.points.push({ x: msg.x, y: msg.y });
+    if(!s){ s = { id: msg.strokeId, points: [], color: msg.color, size: msg.size, rel: msg.rel, erase: !!msg.erase, userId: msg.userId }; strokes.push(s); }
+    const points = Array.isArray(msg.points) ? msg.points : [msg];
+    points.forEach(p => s.points.push({ x: p.x, y: p.y }));
     redrawAll();
   }
-  let _eraseLast = null;
-  function eraseAt(x, y, radius, continuous){
-    const c = Utils.getCanvasRect();
-    const r = Math.max(6, radius);
-    const stamps = [];
-    if(continuous && _eraseLast){
-      const dx = x - _eraseLast.x, dy = y - _eraseLast.y;
-      const dist = Math.sqrt(dx*dx + dy*dy);
-      const stepN = Math.max(0.002, (r * 0.35) / Math.max(c.w, c.h));
-      const steps = Math.min(24, Math.max(1, Math.ceil(dist / stepN)));
-      for(let i = 1; i <= steps; i++){
-        const t = i / steps;
-        stamps.push({ x: _eraseLast.x + dx * t, y: _eraseLast.y + dy * t });
-      }
-    } else {
-      stamps.push({ x, y });
-    }
-    _eraseLast = { x, y };
-
-    let changed = false;
-    const next = [];
-    strokes.forEach(s => {
-      const pad = (s.size || 4) * 0.55;
-      const pr = r + pad;
-      const pr2 = pr * pr;
-      let seg = [];
-      let hitAny = false;
-      const flush = () => {
-        if(seg.length >= 1){
-          next.push({ id: Utils.uid('stroke'), points: seg, color: s.color, size: s.size, userId: s.userId });
-        }
-        seg = [];
-      };
-      s.points.forEach(p => {
-        let hit = false;
-        for(let i = 0; i < stamps.length; i++){
-          const st = stamps[i];
-          const dx = (c.x + p.x * c.w) - (c.x + st.x * c.w);
-          const dy = (c.y + p.y * c.h) - (c.y + st.y * c.h);
-          if((dx*dx + dy*dy) < pr2){ hit = true; break; }
-        }
-        if(hit){
-          hitAny = true;
-          flush();
-        } else {
-          seg.push(p);
-        }
-      });
-      if(hitAny){
-        changed = true;
-        flush();
-      } else {
-        next.push(s);
-      }
-    });
-    if(changed){ strokes = next; redrawAll(); }
-    return changed;
+  function clearAll(){ strokes = []; cur = null; pending = []; redrawAll(); }
+  function copyStroke(s){
+    return { id: s.id, points: (s.points || []).map(p => ({ x: p.x, y: p.y })),
+      color: s.color, size: s.size, rel: s.rel, erase: !!s.erase, userId: s.userId };
   }
-  function eraseEnd(){ _eraseLast = null; }
-  function clearAll(){ strokes = []; cur = null; redrawAll(); }
-  function getSnapshot(){
-    return strokes.map(s => ({
-      id: s.id,
-      points: s.points.map(p => ({ x: p.x, y: p.y })),
-      color: s.color,
-      size: s.size,
-      userId: s.userId
-    }));
-  }
+  function getSnapshot(){ return strokes.map(copyStroke); }
   function loadSnapshot(snap){
-    strokes = (snap || []).map(s => ({
-      id: s.id,
-      points: (s.points || []).map(p => ({ x: p.x, y: p.y })),
-      color: s.color,
-      size: s.size,
-      userId: s.userId
-    }));
+    strokes = (snap || []).map(copyStroke);
     redrawAll();
   }
 
   window.addEventListener('resize', Utils.throttle(resizeCanvas, 120));
-  return { resizeCanvas, startLocalStroke, addLocalPoint, endLocalStroke, receiveStrokePoint, eraseAt, eraseEnd, clearAll, getSnapshot, loadSnapshot, scheduleSync, redrawAll };
+  return { resizeCanvas, startLocalStroke, addLocalPoint, endLocalStroke, receiveStrokePoint, clearAll, getSnapshot, loadSnapshot, redrawAll };
 })();
 
 /* ---------- RemoteCursors ---------- */
@@ -4759,16 +4707,6 @@ function handleMessageAsHost(msg, from, conn){
     case Net.MSG.STROKE_END:
       Net.broadcast(msg, from);
       break;
-    case Net.MSG.ERASE_POINT: {
-      Drawing.eraseAt(msg.x, msg.y, msg.radius);
-      Drawing.scheduleSync();
-      Net.broadcast(msg, from);
-      break;
-    }
-    case Net.MSG.STROKES_SYNC:
-      Drawing.loadSnapshot(msg.strokes);
-      Net.broadcast(msg, from);
-      break;
     case Net.MSG.CURSOR_MOVE:
       RemoteCursors.show(from, msg.x, msg.y, msg.color, msg.name, { active: !!msg.active });
       Net.broadcast(Object.assign({}, msg, { userId: from }), from);
@@ -4866,8 +4804,6 @@ function handleMessageAsClient(msg, from){
     case Net.MSG.CLEAR_ALL: Elements.clearAllLocal(); Drawing.clearAll(); break;
     case Net.MSG.STROKE_POINT: Drawing.receiveStrokePoint(msg); break;
     case Net.MSG.STROKE_END: break;
-    case Net.MSG.ERASE_POINT: Drawing.eraseAt(msg.x, msg.y, msg.radius); break;
-    case Net.MSG.STROKES_SYNC: Drawing.loadSnapshot(msg.strokes); break;
     case Net.MSG.CURSOR_MOVE:
       if(msg.userId !== State.myUserId) RemoteCursors.show(msg.userId, msg.x, msg.y, msg.color, msg.name, { active: !!msg.active });
       break;
@@ -6020,17 +5956,21 @@ const UI = (() => {
     Object.values(flyouts).forEach(f => { if(f) f.classList.remove('open'); });
     try{ if(typeof Anims !== 'undefined' && Anims.isOpen && Anims.isOpen()) Anims.closeEditor(false); }catch(e){}
   }
+  // O círculo tem o mesmo tamanho da área apagada, em qualquer zoom
+  function updateEraserCursor(){
+    const ec = document.getElementById('eraser-cursor');
+    if(!ec) return;
+    const d = (State.drawing.eraserSize || 28) * State.view.scale;
+    ec.style.width = d + 'px';
+    ec.style.height = d + 'px';
+  }
   function setActiveTool(tool){
     document.querySelectorAll('.tool-btn[data-tool]').forEach(b => b.classList.remove('active'));
     if(tool){ const btn = document.getElementById('tool-' + tool); if(btn) btn.classList.add('active'); }
     if(tool !== 'brush' && tool !== 'eraser') State.drawing.active = false;
     document.body.classList.toggle('erasing', tool === 'eraser');
-    const ec = document.getElementById('eraser-cursor');
-    if(ec){
-      const sz = State.drawing.eraserSize || 28;
-      ec.style.width = sz + 'px';
-      ec.style.height = sz + 'px';
-    }
+    document.body.classList.toggle('drawing', tool === 'brush' || tool === 'eraser');
+    updateEraserCursor();
     if(tool !== 'mouse' && State.showMouseActive){
       State.showMouseActive = false;
       Net.send({ type: Net.MSG.CURSOR_HIDE, userId: State.myUserId });
@@ -6205,8 +6145,7 @@ const UI = (() => {
   ess.addEventListener('input', () => {
     State.drawing.eraserSize = parseInt(ess.value, 10);
     esv.textContent = ess.value + 'px';
-    const ec = document.getElementById('eraser-cursor');
-    if(ec){ ec.style.width = ess.value + 'px'; ec.style.height = ess.value + 'px'; }
+    updateEraserCursor();
   });
 
   const stage = document.getElementById('stage');
@@ -6214,6 +6153,7 @@ const UI = (() => {
 
   function applyView(){
     canvasView.style.transform = `translate(${State.view.x}px, ${State.view.y}px) scale(${State.view.scale})`;
+    updateEraserCursor();
     try{ if(typeof GroupHud !== 'undefined') GroupHud.refresh(); }catch(e){}
   }
   function resetView(){
@@ -6251,12 +6191,10 @@ const UI = (() => {
 
     if(State.showMouseActive) Net.send({ type: Net.MSG.CURSOR_CLICK, userId: State.myUserId });
 
-    if(State.activeTool === 'brush' && State.drawing.active){
-      Drawing.startLocalStroke(nx, ny, State.drawing.color, State.drawing.size);
-      try{ stage.setPointerCapture(e.pointerId); }catch(err){}
-    } else if(State.activeTool === 'eraser' && State.drawing.active){
-      const c2 = Drawing.eraseAt(nx, ny, State.drawing.eraserSize);
-      if(c2){ Net.send({ type: Net.MSG.ERASE_POINT, x: nx, y: ny, radius: State.drawing.eraserSize }); Drawing.scheduleSync(); }
+    const erase = State.activeTool === 'eraser';
+    if(e.button === 0 && State.drawing.active && (erase || State.activeTool === 'brush')){
+      e.preventDefault();
+      Drawing.startLocalStroke(nx, ny, State.drawing.color, erase ? State.drawing.eraserSize : State.drawing.size, erase);
       try{ stage.setPointerCapture(e.pointerId); }catch(err){}
     } else if(!e.target.closest('.el') && !e.target.closest('.flyout') && !e.target.closest('#toolbar') && !e.target.closest('#sel-bar')){
       e.preventDefault();
@@ -6277,17 +6215,6 @@ const UI = (() => {
     if(State.role === 'host') return;
     const r = stage.getBoundingClientRect();
 
-    if(State.activeTool === 'eraser' && State.drawing.active){
-      const ec = document.getElementById('eraser-cursor');
-      if(ec){
-        ec.style.left = e.clientX + 'px';
-        ec.style.top = e.clientY + 'px';
-        const sz = State.drawing.eraserSize || 28;
-        ec.style.width = sz + 'px';
-        ec.style.height = sz + 'px';
-      }
-    }
-
     if(State.marqueeActive){
       Marquee.update(e.clientX, e.clientY);
     } else if(panState){
@@ -6307,18 +6234,14 @@ const UI = (() => {
 
     State.mouseStagePos = { x: nx, y: ny };
 
-    if(State.activeTool === 'brush' && State.drawing.active && e.buttons === 1){
-      Drawing.addLocalPoint(nx, ny);
-    } else if(State.activeTool === 'eraser' && State.drawing.active && e.buttons === 1){
-      const c2 = Drawing.eraseAt(nx, ny, State.drawing.eraserSize, true);
-      if(c2){ Net.send({ type: Net.MSG.ERASE_POINT, x: nx, y: ny, radius: State.drawing.eraserSize }); Drawing.scheduleSync(); }
+    if(State.drawing.active && (e.buttons & 1)){
+      Drawing.addLocalPoint(nx, ny); // só age se houver um traço em andamento
     }
     if(State.role !== 'host') thrCursor(nx, ny, State.showMouseActive);
   });
 
   stage.addEventListener('pointerup', (e) => {
-    if(State.activeTool === 'brush' && State.drawing.active) Drawing.endLocalStroke();
-    if(State.activeTool === 'eraser') try{ Drawing.eraseEnd(); }catch(err){}
+    Drawing.endLocalStroke();
     if(State.marqueeActive){
       Marquee.end(e.clientX, e.clientY);
     } else if(panState){
@@ -6328,6 +6251,14 @@ const UI = (() => {
       }
       panState = null;
     }
+  });
+  stage.addEventListener('pointercancel', () => Drawing.endLocalStroke());
+  document.addEventListener('pointermove', (e) => {
+    const ec = document.getElementById('eraser-cursor');
+    if(!ec || State.activeTool !== 'eraser') return;
+    ec.style.left = e.clientX + 'px';
+    ec.style.top = e.clientY + 'px';
+    ec.classList.toggle('over-stage', stage.contains(e.target));
   });
   stage.addEventListener('pointerleave', () => {
     if(State.showMouseActive) Net.send({ type: Net.MSG.CURSOR_HIDE, userId: State.myUserId });
