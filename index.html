@@ -71,14 +71,14 @@ body.host-mode .el[data-hidden="1"] > .el-frame{opacity:0 !important;}
 body.host-mode .el{
   transition: transform 0.1s cubic-bezier(.2,.8,.25,1);
 }
+/* item animado não é suavizado, senão corta as curvas do trajeto */
+body.host-mode .el.has-anim{transition:none;}
 
 /* Host text must match guest: same padding, size scaling, no chrome */
 body.host-mode .el[data-type="text"] .el-text{
-  padding:6px 10px !important;
   white-space:pre-wrap !important;
   word-break:break-word !important;
   line-height:1.3 !important;
-  background:transparent !important;
   border:none !important;
   outline:none !important;
   box-shadow:none !important;
@@ -282,7 +282,7 @@ body.host-mode #canvas-view{transform:none !important;}
 #twitch-chat-panel header button:hover{color:var(--text);}
 #twitch-chat-panel iframe{flex:1;width:100%;border:0;background:#0e0e10;}
 #chat-toast{
-  position:fixed;right:16px;bottom:16px;z-index:9200;
+  position:fixed;left:64px;bottom:16px;z-index:9200;
   min-width:220px;max-width:340px;
   background:var(--panel);border:1px solid var(--line-2);
   border-radius:10px;padding:12px 14px;
@@ -369,34 +369,38 @@ body.erasing #eraser-cursor.over-stage{display:block;}
 .el[data-type="video"] .el-media{background:#000;}
 .el.stretched .el-media{object-fit:fill;border-radius:0;}
 
+/* Espelhamento: só o conteúdo vira; alças, nome e controles continuam no lugar */
+.el[data-flip="x"] > .el-frame > :is(img.el-media, .el-video-native, .el-yt, .el-embed, .el-text){transform:scaleX(-1);}
+.el[data-flip="y"] > .el-frame > :is(img.el-media, .el-video-native, .el-yt, .el-embed, .el-text){transform:scaleY(-1);}
+.el[data-flip="xy"] > .el-frame > :is(img.el-media, .el-video-native, .el-yt, .el-embed, .el-text){transform:scale(-1,-1);}
+
+/* Convidados: a opacidade vale para o conteúdo, e um ícone avisa quando está quase invisível */
+body:not(.host-mode) .el > .el-frame > :is(.el-media, .el-video-native, .el-yt, .el-embed, .el-text, .el-audio-player){opacity:var(--op,1);}
+.el-low-badge{display:none;position:absolute;left:50%;top:50%;width:30px;height:30px;margin:-15px 0 0 -15px;
+  align-items:center;justify-content:center;border-radius:50%;background:rgba(10,12,15,.8);
+  border:1px solid rgba(255,255,255,.55);color:#fff;pointer-events:none;}
+.el-low-badge svg{width:16px;height:16px;}
+.el.low-opacity > .el-low-badge{display:flex;}
+body.host-mode .el-low-badge{display:none !important;}
+
 .el-text{
-  width:100%;height:100%;display:flex;align-items:center;justify-content:center;
-  padding:6px 10px;
-  white-space:pre-wrap;word-break:break-word;overflow:hidden;line-height:1.3;
+  width:100%;height:100%;display:flex;flex-direction:column;justify-content:center;
+  padding:.22em .36em;border-radius:.3em;
+  white-space:pre-wrap;word-break:break-word;line-height:1.3;
   pointer-events:none;
   box-sizing:border-box;
   text-align:center;
 }
-.el-text[contenteditable="true"]{pointer-events:auto;outline:1.5px dashed var(--accent);outline-offset:2px;background:rgba(0,0,0,0.3);border-radius:6px;}
+.el-tx{width:100%;flex:none;}
 
-/* Animação de letras aparecendo / sumindo */
+/* Animação de letras aparecendo (as letras ficam em linha, sem mudar a quebra do texto) */
 .el-text .ch{
-  display:inline-block;
   opacity:0;
-  transform:translateY(4px);
   animation:charIn .22s ease forwards;
-  white-space:pre; /* preserva espaços dentro do span inline-block */
-}
-.el-text .ch.out{
-  animation:charOut .16s ease forwards;
 }
 @keyframes charIn{
-  from{opacity:0;transform:translateY(4px);}
-  to{opacity:1;transform:translateY(0);}
-}
-@keyframes charOut{
-  from{opacity:1;transform:translateY(0);}
-  to{opacity:0;transform:translateY(-3px);}
+  from{opacity:0;}
+  to{opacity:1;}
 }
 
 body.program-mode .el,
@@ -409,7 +413,22 @@ body.program-mode .el *{
 .el-yt iframe{width:100%;height:100%;border:0;pointer-events:none;}
 
 .el-embed{width:100%;height:100%;border-radius:6px;overflow:hidden;background:transparent;position:relative;}
-.el-embed iframe{width:100%;height:100%;border:0;display:block;pointer-events:auto;background:transparent;color-scheme:normal;}
+.el-embed iframe{width:100%;height:100%;border:0;display:block;pointer-events:none;background:transparent;color-scheme:normal;}
+/* HTML bloqueado se comporta como imagem (arrastar, girar...); o duplo clique libera o uso */
+.el.html-live .el-embed iframe{pointer-events:auto;}
+/* com Ctrl apertado, os quadros da Twitch não capturam a rolagem (senão o navegador ampliaria) */
+body.ctrl-held #live-embed iframe, body.ctrl-held #twitch-chat-iframe{pointer-events:none !important;}
+.el.html-live > .el-frame{outline:2px solid var(--ok) !important;outline-offset:3px;}
+/* Bloqueado: escurecido, com cadeado e instrução (só os convidados veem) */
+.el-lock{position:absolute;inset:0;container-type:size;border-radius:6px;background:rgba(5,7,10,.58);color:#fff;pointer-events:none;}
+.el-lock-box{width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:6px;text-align:center;}
+.el-lock svg{width:clamp(16px,24cqmin,46px);height:clamp(16px,24cqmin,46px);flex:none;}
+.el-lock span{font-size:clamp(9px,7cqmin,15px);font-weight:600;line-height:1.25;text-shadow:0 1px 3px rgba(0,0,0,.9);}
+@container (max-height:64px){ .el-lock span{display:none;} }
+.el.html-live .el-lock, body.host-mode .el-lock{display:none;}
+.el[data-type="embed"] > .el-low-badge{top:22px;} /* não cobrir o cadeado */
+body:not(.host-mode) .el[data-type="embed"].html-live::after{content:'Liberado · clique fora para bloquear';position:absolute;left:50%;bottom:-28px;transform:translateX(-50%);
+  white-space:nowrap;padding:3px 9px;border-radius:10px;font-size:10.5px;background:var(--panel);border:1px solid var(--ok);color:var(--text);pointer-events:none;}
 /* durante o arraste, iframes não podem roubar os eventos do mouse (causa travadas) */
 body.el-dragging iframe{pointer-events:none !important;}
 
@@ -517,7 +536,16 @@ body.multi-dragging #elements-layer{ cursor:grabbing; }
 .tool-btn:hover .tt{opacity:1;}
 
 /* ================= FLYOUTS ================= */
-.flyout{position:fixed;left:64px;top:50%;transform:translateY(-50%) translateX(-6px);z-index:701;width:230px;background:var(--panel);border:1px solid var(--line-2);border-radius:10px;padding:14px;opacity:0;pointer-events:none;transition:opacity .15s ease, transform .15s ease;}
+.flyout{position:fixed;left:64px;top:50%;transform:translateY(-50%) translateX(-6px);z-index:730;width:230px;background:var(--panel);border:1px solid var(--line-2);border-radius:10px;padding:14px;opacity:0;pointer-events:none;transition:opacity .15s ease, transform .15s ease;}
+.flyout{max-height:calc(100vh - 24px);overflow-y:auto;}
+#presence{position:fixed;inset:0;z-index:3000;display:flex;align-items:center;justify-content:center;background:rgba(5,7,10,.72);padding:20px;}
+#presence.hidden, body.host-mode #presence{display:none;}
+.presence-card{max-width:360px;text-align:center;background:var(--panel);border:1px solid var(--line-2);border-radius:12px;padding:22px;}
+.presence-card h3{margin:0 0 8px;font-size:16px;color:var(--text);}
+.presence-card p{margin:0 0 16px;font-size:12.5px;line-height:1.5;color:var(--text-dim);}
+#flyout-text{width:270px;}
+#flyout-text .ep-row{margin-top:8px;margin-bottom:4px;}
+#flyout-text .toggle-btn.active{background:var(--accent-soft-2);border-color:var(--accent);}
 .flyout.open{opacity:1;pointer-events:auto;transform:translateY(-50%) translateX(0);}
 .flyout h4{margin:0 0 10px;font-size:12.5px;font-weight:600;color:var(--text);display:flex;align-items:center;justify-content:space-between;}
 .flyout h4 .fy-close{cursor:pointer;color:var(--text-dim);font-size:12px;background:none;border:none;padding:0;}
@@ -620,6 +648,7 @@ input[type="range"]::-moz-range-thumb{width:13px;height:13px;border-radius:50%;b
 .ep-btns{display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap;}
 .ep-btn{flex:1;min-width:80px;padding:8px;border-radius:5px;border:1px solid var(--line-2);background:transparent;color:var(--text);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:5px;font-size:11px;font-weight:600;}
 .ep-btn:hover{background:var(--panel-3);}
+.ep-btn-small{min-width:0;}
 .ep-btn.toggled{background:var(--accent-soft-2);border-color:var(--accent);}
 .ep-btn svg{width:13px;height:13px;}
 .ep-hotkeys{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;}
@@ -737,7 +766,8 @@ input, textarea, [contenteditable="true"] {
 }
 .anim-handle:active { cursor: grabbing; }
 .anim-handle.ah-b { background: var(--ok); }
-.anim-handle.ah-c { background: var(--indigo); }
+.anim-handle.ah-c, .anim-handle.ah-mid { background: var(--indigo); }
+.anim-handle.ah-add { width: 16px; height: 16px; background: var(--panel); border: 1.5px solid var(--accent); font-size: 12px; opacity: .8; z-index: 49; }
 #anim-line {
   position: absolute; pointer-events: none; z-index: 49;
   stroke: var(--accent); stroke-width: 2; stroke-dasharray: 6 4; fill: none;
@@ -777,11 +807,13 @@ input, textarea, [contenteditable="true"] {
 
 /* chat panel */
 #chat-panel {
-  position: fixed;
-  right: 14px;
-  bottom: 14px;
+  position: fixed; /* left/top definidos ao abrir e ao arrastar */
+  left: 64px;
+  top: 80px;
   width: 300px;
-  max-height: 380px;
+  height: 360px;
+  max-height: calc(100vh - 16px);
+  overflow: hidden;
   background: var(--panel);
   border: 1px solid var(--line-2);
   border-radius: 10px;
@@ -795,13 +827,14 @@ input, textarea, [contenteditable="true"] {
   display: flex; align-items: center; justify-content: space-between;
   padding: 10px 12px; border-bottom: 1px solid var(--line);
   font-size: 12.5px; font-weight: 600;
+  cursor: move; user-select: none; touch-action: none;
 }
 #chat-header button {
   background: none; border: none; color: var(--text-dim); cursor: pointer; font-size: 14px;
 }
 #chat-header button:hover { color: var(--text); }
 #chat-messages {
-  flex: 1; overflow-y: auto; padding: 10px 12px; min-height: 140px; max-height: 260px;
+  flex: 1; overflow-y: auto; padding: 10px 12px; min-height: 0;
 }
 .chat-msg { margin-bottom: 8px; font-size: 12px; line-height: 1.4; }
 .chat-msg .cm-name { font-weight: 700; margin-right: 6px; }
@@ -928,7 +961,7 @@ body.host-mode #group-menu { display: none !important; }
         <li>Com 2+ itens selecionados, arraste qualquer um deles: <b>todos se movem juntos</b> como uma entidade única.</li>
         <li>Use a barra inferior: <b>Agrupar</b>, <b>Desagrupar</b>, <b>Animar</b>, <b>Remover</b>.</li>
         <li>Itens agrupados ficam juntos: clicar em qualquer um seleciona o grupo inteiro. Arrastar, rotacionar e redimensionar age no grupo.</li>
-        <li><b>Botão direito</b> em um item abre as opções dele (opacidade, vídeo/áudio, animação…). Em textos: botão direito no meio do texto edita, nas bordas abre as opções.</li>
+        <li><b>Botão direito</b> em um item abre as opções dele (opacidade, vídeo/áudio, animação…). Textos só são alterados por ali: conteúdo, fonte, cor, estilo, alinhamento, tamanho, largura, contorno e fundo.</li>
         <li>A barra inferior tem o controle de <b>Opacidade</b>: ele muda todos os itens selecionados de uma vez.</li>
         <li>Atalho: <b>Ctrl+G</b> agrupa, <b>Ctrl+Shift+G</b> desagrupa, <b>Ctrl+A</b> seleciona todos os seus itens.</li>
       </ul>
@@ -959,8 +992,10 @@ body.host-mode #group-menu { display: none !important; }
       <h4>Atalhos</h4>
       <ul>
         <li><b>Delete / Backspace</b> — remove o(s) selecionado(s).</li>
-        <li><b>Ctrl+C / Ctrl+V</b> — copiar e colar seus itens.</li>
-        <li><b>Ctrl+Z / Ctrl+Y</b> — desfazer / refazer.</li>
+        <li><b>Ctrl+C / Ctrl+V</b> — copiar e colar seus itens. O Ctrl+V também cola o que estiver copiado no computador: imagem, arquivo, texto, link do YouTube ou código HTML.</li>
+        <li><b>HTML</b> vem bloqueado: arraste, redimensione e gire como uma imagem. <b>Duplo clique</b> libera o uso; clique fora para bloquear.</li>
+        <li><b>Inatividade</b> — depois de 20 minutos sem mexer no site você é desconectado e o que colocou na tela é removido (há um aviso 1 minuto antes). Mexa o mouse para voltar, sem precisar do código.</li>
+        <li><b>Ctrl+Z</b> — desfazer. <b>Ctrl+Y</b> ou <b>Ctrl+Shift+Z</b> — refazer. Valem para itens, desenhos e borracha.</li>
         <li><b>Esc</b> — cancela ferramenta / fecha editor de animação.</li>
       </ul>
     </div>
@@ -1012,11 +1047,11 @@ body.host-mode #group-menu { display: none !important; }
     <span id="live-lock-label">Live bloqueada</span>
   </button>
 
-  <button id="twitch-chat-btn" class="hidden" title="Mostrar chat da live Daenil">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5H7l-4 3V11.5A8.5 8.5 0 1 1 21 11.5z"/>
+  <button id="twitch-chat-btn" class="hidden" title="Chat da Twitch da live Daenil">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M21 2H3v16h5v4l4-4h5l4-4V2zM11 11V7M16 11V7"/>
     </svg>
-    <span id="twitch-chat-btn-label">Mostrar Chat</span>
+    <span id="twitch-chat-btn-label">Twitch Chat</span>
   </button>
 
   <div id="twitch-chat-panel">
@@ -1122,7 +1157,7 @@ body.host-mode #group-menu { display: none !important; }
     <button class="tool-btn" id="tool-undo"><span class="tt">Desfazer (Ctrl+Z)</span>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7L4 12l5 5"/><path d="M4 12h11a5 5 0 0 1 0 10h-1"/></svg>
     </button>
-    <button class="tool-btn" id="tool-redo"><span class="tt">Refazer (Ctrl+Y)</span>
+    <button class="tool-btn" id="tool-redo"><span class="tt">Refazer (Ctrl+Y / Ctrl+Shift+Z)</span>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M15 7l5 5-5 5"/><path d="M20 12H9a5 5 0 0 0 0 10h1"/></svg>
     </button>
     <button class="tool-btn" id="tool-clear"><span class="tt">Limpar</span>
@@ -1172,6 +1207,27 @@ body.host-mode #group-menu { display: none !important; }
       <input type="color" id="text-outline-color" class="free-color" value="#000000" title="Cor do contorno" style="width:36px;height:28px;">
       <input type="range" id="text-outline-width" min="1" max="8" step="1" value="2" style="flex:1;" title="Espessura">
       <span class="range-val" id="text-outline-width-val" style="min-width:28px;">2px</span>
+    </div>
+    <label class="field-label">Fonte</label>
+    <select class="ep-select" id="text-font"></select>
+    <label class="field-label">Mais estilo</label>
+    <div class="fy-row">
+      <button class="toggle-btn" id="text-italic" type="button" title="Itálico"><i>I</i></button>
+      <button class="toggle-btn" id="text-underline" type="button" title="Sublinhado"><u>S</u></button>
+    </div>
+    <div class="ep-row"><span>Letra</span><input type="range" id="text-size" min="8" max="200" value="28"><span id="text-size-val">28</span></div>
+    <div class="ep-row"><span>Largura</span><input type="range" id="text-width" min="5" max="100" value="26"><span id="text-width-val">26%</span></div>
+    <label class="field-label">Fundo</label>
+    <div class="fy-row" style="align-items:center;gap:8px;margin-bottom:6px;">
+      <button class="toggle-btn" id="text-bg-toggle" type="button">OFF</button>
+      <input type="color" id="text-bg-color" class="free-color" value="#000000" title="Cor do fundo" style="width:36px;height:28px;">
+    </div>
+    <div class="ep-row"><span>Força</span><input type="range" id="text-bg-opacity" min="10" max="100" value="60"><span id="text-bg-opacity-val">60%</span></div>
+    <div class="ep-row"><span>Opacidade</span><input type="range" id="text-opacity" min="0" max="100" value="100"><span id="text-opacity-val">100%</span></div>
+    <div class="fy-row">
+      <button class="toggle-btn" id="text-hidden" type="button" title="Cria o texto já oculto no host">Ocultar do host</button>
+      <button class="toggle-btn" id="text-flipx" type="button">Virar ↔</button>
+      <button class="toggle-btn" id="text-flipy" type="button">Virar ↕</button>
     </div>
     <button class="fy-btn" id="btn-add-text">Adicionar</button>
     <div class="fy-hint">Depois clique na tela para posicionar. Contorno ajuda legibilidade em fundos claros.</div>
@@ -1232,13 +1288,15 @@ body.host-mode #group-menu { display: none !important; }
       </div>
     </div>
     <div class="anim-cfg" id="anim-cfg-move">
-      <p class="anim-hint">Arraste os pontos <b>A</b> (início) e <b>B</b> (fim) no canvas. A linha mostra o trajeto. Com vários itens selecionados, todos mantêm o espaçamento relativo.</p>
+      <p class="anim-hint">O item passa pelos pontos na ordem (<b>A</b>, <b>B</b>, <b>C</b>…). Arraste um ponto para movê-lo, arraste um <b>+</b> para criar outro no meio do caminho e use o botão direito para remover.</p>
+      <div class="anim-actions" style="margin:6px 0 2px;"><button type="button" id="anim-point-add">+ Ponto</button><button type="button" id="anim-point-del">− Ponto</button></div>
       <label>Duração (s)</label>
       <input type="range" id="anim-move-dur" min="0.3" max="12" step="0.1" value="2">
       <label>Modo</label>
       <select id="anim-move-mode" style="width:100%;background:var(--panel-2);border:1px solid var(--line-2);color:var(--text);border-radius:6px;padding:6px;font-size:12px;">
         <option value="pingpong">Ida e volta</option>
         <option value="loop">Loop (reinicia)</option>
+        <option value="circuit">Circuito (volta ao A)</option>
         <option value="once">Uma vez</option>
       </select>
       <label>Suavização</label>
@@ -1285,13 +1343,20 @@ body.host-mode #group-menu { display: none !important; }
 </div>
 
 <div id="toast"></div>
+<div id="presence" class="hidden">
+  <div class="presence-card">
+    <h3 id="presence-title"></h3>
+    <p id="presence-text"></p>
+    <button class="gate-btn primary" id="presence-btn" type="button"></button>
+  </div>
+</div>
 
 <div id="marquee-box"></div>
 <div id="eraser-cursor"></div>
 <div id="anim-layer"></div>
 <div id="sel-bar">
   <span class="sel-count" id="sel-count">0 selecionados</span>
-  <label class="sel-op" title="Opacidade de todos os selecionados"><span>Opacidade</span><input type="range" id="sel-opacity" min="10" max="100" value="100"><span id="sel-opacity-val">100%</span></label>
+  <label class="sel-op" title="Opacidade de todos os selecionados"><span>Opacidade</span><input type="range" id="sel-opacity" min="0" max="100" value="100"><span id="sel-opacity-val">100%</span></label>
   <button id="sel-group" type="button">Agrupar</button>
   <button id="sel-ungroup" type="button">Desagrupar</button>
   <button id="sel-anim" type="button">Animar</button>
@@ -1446,7 +1511,7 @@ const Utils = (() => {
       img.src = dataUrl;
     });
   }
-  function measureTextBox(text, cssWidthPx, fontSize, fontWeight, fontFamily, align){
+  function measureTextBox(text, cssWidthPx, fontSize, fontWeight, fontFamily, align, fontStyle){
     const dummy = document.createElement('div');
     dummy.style.position = 'absolute';
     dummy.style.visibility = 'hidden';
@@ -1454,7 +1519,8 @@ const Utils = (() => {
     dummy.style.top = '0';
     dummy.style.width = cssWidthPx + 'px';
     dummy.style.height = 'auto';
-    dummy.style.padding = '6px 10px';
+    dummy.style.padding = '.22em .36em';
+    dummy.style.fontStyle = fontStyle || 'normal';
     dummy.style.boxSizing = 'border-box';
     dummy.style.whiteSpace = 'pre-wrap';
     dummy.style.wordBreak = 'break-word';
@@ -1541,6 +1607,16 @@ const DiscordNotifier = (() => {
 })();
 
 /* ---------- State ---------- */
+/* Marca a área de transferência quando se copia um item do overlay,
+   para o Ctrl+V saber se o mais recente é o item ou algo copiado fora do site */
+const COPY_MARK = 'StreamCanvas: item copiado';
+function markSystemClipboard(){
+  const put = (e) => { e.clipboardData.setData('text/plain', COPY_MARK); e.preventDefault(); e.stopPropagation(); };
+  document.addEventListener('copy', put, true);
+  try{ document.execCommand('copy'); }catch(err){}
+  document.removeEventListener('copy', put, true);
+}
+
 const State = {
   role: null, roomCode: null,
   myUserId: Utils.uid('user'),
@@ -1760,42 +1836,115 @@ const Groups = (() => {
 
 /* ---------- Animations ---------- */
 const Anims = (() => {
+  const MAX_POINTS = 20;
   let draft = null;
   let applied = false;
-  let saved = new Map();
+  let dirty = false;           // houve prévia (precisa desfazer ao fechar)
+  let saved = new Map();       // como estava cada item antes de abrir o editor
+  let editIds = [];            // itens sendo editados (fixos enquanto a janela está aberta)
+  let primaryId = null;
   let handleDrag = null;
 
   function currentIds(){
-    const ids = Selection.getIds().filter(id => {
+    return Selection.getIds().filter(id => {
       const el = State.elements.get(id);
       return el && el.userId === State.myUserId;
     });
-    return ids;
   }
   function primaryEl(){
     const id = Selection.getPrimary ? Selection.getPrimary() : (Selection.getIds()[0] || State.selectedElId);
     return id ? State.elements.get(id) : null;
   }
 
+  // O relógio de cada computador é diferente: pela rede vai só há quanto tempo a animação roda
+  function wire(anim){
+    if(!anim) return null;
+    const out = Object.assign({}, anim);
+    out.age = Math.max(0, performance.now() - (anim._t0 || performance.now()));
+    delete out._t0;
+    return out;
+  }
+  function fromWire(anim){
+    if(!anim) return null;
+    const out = Object.assign({}, anim);
+    out._t0 = performance.now() - (out.age || 0);
+    delete out.age;
+    return out;
+  }
+  function markNode(el){
+    const node = Elements.domNodes.get(el.id);
+    if(node) node.classList.toggle('has-anim', !!el.anim);
+  }
+  function send(el){ Net.send({ type: Net.MSG.ANIM_SET, id: el.id, anim: wire(el.anim) }); }
+
   function setAnim(id, anim, opts){
     const el = State.elements.get(id); if(!el) return;
     el.anim = anim ? Object.assign({}, anim) : null;
-    if(el.anim) el.anim._t0 = performance.now();
-    if(!opts || !opts.silent){
-      Net.send({ type: Net.MSG.ANIM_SET, id, anim: el.anim });
-    }
-    const node = Elements.domNodes.get(id);
-    if(node) node.classList.toggle('has-anim', !!el.anim);
+    if(el.anim && !(opts && opts.keepTime)) el.anim._t0 = performance.now();
+    if(!opts || !opts.silent) send(el);
+    markNode(el);
     ensureLoop();
   }
   function applyRemote(id, anim){
     const el = State.elements.get(id); if(!el) return;
-    el.anim = anim ? Object.assign({}, anim) : null;
-    if(el.anim) el.anim._t0 = performance.now();
-    const node = Elements.domNodes.get(id);
-    if(node) node.classList.toggle('has-anim', !!el.anim);
+    el.anim = fromWire(anim);
+    el._held = 0;
+    markNode(el);
     ensureLoop();
   }
+  // item recebido já animado (quem entrou depois)
+  function adopt(id){
+    const el = State.elements.get(id);
+    if(el && el.anim) applyRemote(id, el.anim);
+  }
+
+  // Ponto do trajeto em k (0 a 1), andando em velocidade constante entre os pontos
+  function pointAt(points, k, ar){
+    const lens = [];
+    let total = 0;
+    for(let i = 1; i < points.length; i++){
+      const d = Math.hypot((points[i].x - points[i-1].x) * ar, points[i].y - points[i-1].y);
+      lens.push(d); total += d;
+    }
+    let left = k * total;
+    for(let i = 0; i < lens.length; i++){
+      if(left <= lens[i] || i === lens.length - 1){
+        const t = lens[i] ? Math.min(1, left / lens[i]) : 1;
+        return { x: points[i].x + (points[i+1].x - points[i].x) * t, y: points[i].y + (points[i+1].y - points[i].y) * t };
+      }
+      left -= lens[i];
+    }
+    return points[0];
+  }
+
+  // O item (animado) foi arrastado ou girado: o trajeto vai junto e a animação continua de onde parou
+  function moved(id, dx, dy, dRot, heldMs){
+    const el = State.elements.get(id); if(!el || !el.anim) return;
+    const shift = (a) => {
+      if(a.type === 'move') a.points = a.points.map(p => ({ x: p.x + dx, y: p.y + dy }));
+      else if(a.type === 'orbit'){ a.cx += dx; a.cy += dy; }
+      else if(a.type === 'spin') a.baseRot = (a.baseRot || 0) + dRot;
+    };
+    const a = Object.assign({}, el.anim);
+    shift(a);
+    a._t0 = (a._t0 || performance.now()) + heldMs;
+    el.anim = a;
+    if(draft && editIds.includes(id)){ // editor aberto: ajusta também o rascunho
+      const s = saved.get(id);
+      if(s){ s.x += dx; s.y += dy; s.rot += dRot; if(s.anim){ s.anim = Object.assign({}, s.anim); shift(s.anim); } }
+      if(id === primaryId){
+        if(draft.type === 'move' && draft.points) draft.points = draft.points.map(p => ({ x: p.x + dx, y: p.y + dy }));
+        else if(draft.type === 'orbit'){ draft.cx += dx; draft.cy += dy; }
+        syncHandles();
+      }
+    }
+    // com prévia aberta, os outros recebem a animação original já deslocada, não o rascunho
+    if(draft && dirty && editIds.includes(id)){
+      const s = saved.get(id);
+      if(s && s.anim) Net.send({ type: Net.MSG.ANIM_SET, id, anim: wire(s.anim) });
+    } else send(el);
+  }
+
   function easeVal(p, kind){
     if(kind === 'linear') return p;
     return p < 0.5 ? 2*p*p : 1 - Math.pow(-2*p+2, 2)/2;
@@ -1807,8 +1956,8 @@ const Anims = (() => {
       const c = Utils.getCanvasRect();
       State.elements.forEach(el => {
         if(!el.anim) return;
-        if(typeof DragSession !== 'undefined' && DragSession.involves && DragSession.involves(el.id)){
-          any = true;
+        if((typeof DragSession !== 'undefined' && DragSession.involves && DragSession.involves(el.id)) || el._held > now){
+          any = true; // alguém está arrastando
           return;
         }
         any = true;
@@ -1821,22 +1970,20 @@ const Anims = (() => {
           el.rot = (a.baseRot || 0) + speed * dt;
           if(node) Elements.positionNode(node, el);
         } else if(a.type === 'move'){
+          const pts = a.points;
+          if(!pts || pts.length < 2) return;
           const dur = Math.max(0.12, a.duration || 2);
-          let p = dt / dur;
-          const mode = a.mode || (a.loop ? 'pingpong' : 'once');
-          if(mode === 'loop'){ p = p % 1; }
+          let p = Math.max(0, dt / dur);
+          const mode = a.mode || 'pingpong';
+          if(mode === 'loop' || mode === 'circuit'){ p = p % 1; }
           else if(mode === 'pingpong'){
             const cycle = Math.floor(p);
             p = p - cycle;
             if(cycle % 2 === 1) p = 1 - p;
           } else { p = Math.min(1, p); }
-          const k = easeVal(p, a.ease || 'smooth');
-          const x0 = a.fromX != null ? a.fromX : el.x;
-          const y0 = a.fromY != null ? a.fromY : el.y;
-          const x1 = a.toX != null ? a.toX : el.x;
-          const y1 = a.toY != null ? a.toY : el.y;
-          el.x = x0 + (x1 - x0) * k;
-          el.y = y0 + (y1 - y0) * k;
+          const pos = pointAt(mode === 'circuit' ? pts.concat([pts[0]]) : pts, easeVal(p, a.ease || 'smooth'), c.w / Math.max(1, c.h));
+          el.x = pos.x;
+          el.y = pos.y;
           if(node) Elements.positionNode(node, el);
         } else if(a.type === 'pulse'){
           const speed = a.speed || 1.2;
@@ -1863,57 +2010,65 @@ const Anims = (() => {
     State.animRAF = requestAnimationFrame(tick);
   }
 
+  const LINE = 'fill="none" stroke="var(--accent)" stroke-width="2" stroke-dasharray="6 4"';
   function clearHandles(){
     const layer = document.getElementById('anim-layer');
     if(layer) layer.innerHTML = '';
+  }
+  // posição na janela do navegador, considerando o zoom e o deslocamento da tela
+  function toScreen(p){
+    const r = document.getElementById('stage').getBoundingClientRect();
+    const c = Utils.getCanvasRect();
+    const layer = document.getElementById('anim-layer').getBoundingClientRect();
+    return {
+      x: r.left + State.view.x + (c.x + p.x * c.w) * State.view.scale - layer.left,
+      y: r.top + State.view.y + (c.y + p.y * c.h) * State.view.scale - layer.top,
+    };
+  }
+  function place(h, p){
+    if(!h) return;
+    const s = toScreen(p);
+    h.style.left = s.x + 'px';
+    h.style.top = s.y + 'px';
+  }
+  const isCircuit = () => (document.getElementById('anim-move-mode').value === 'circuit');
+  function segments(){
+    const n = draft.points.length;
+    const list = [];
+    for(let i = 0; i < n - 1; i++) list.push([i, i + 1]);
+    if(isCircuit() && n > 2) list.push([n - 1, 0]);
+    return list;
   }
   function syncHandles(){
     if(!draft) return;
     const layer = document.getElementById('anim-layer');
     if(!layer) return;
-    const c = Utils.getCanvasRect();
-    const view = document.getElementById('canvas-view');
-    const vr = view ? view.getBoundingClientRect() : {left:0,top:0};
-    function place(h, nx, ny){
-      if(!h) return;
-      const px = c.x + nx * c.w - vr.left;
-      const py = c.y + ny * c.h - vr.top;
-      h.style.left = px + 'px';
-      h.style.top = py + 'px';
-    }
-    if(draft.type === 'move'){
-      place(layer.querySelector('.ah-a'), draft.fromX, draft.fromY);
-      place(layer.querySelector('.ah-b'), draft.toX, draft.toY);
+    if(draft.type === 'move' && draft.points){
+      const pts = draft.points;
+      layer.querySelectorAll('.ah-point').forEach(h => place(h, pts[+h.dataset.i]));
+      layer.querySelectorAll('.ah-add').forEach(h => {
+        const a = pts[+h.dataset.i], b = pts[(+h.dataset.i + 1) % pts.length];
+        place(h, { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+      });
       const line = layer.querySelector('#anim-line-el');
       if(line){
-        const x1 = c.x + draft.fromX * c.w - vr.left;
-        const y1 = c.y + draft.fromY * c.h - vr.top;
-        const x2 = c.x + draft.toX * c.w - vr.left;
-        const y2 = c.y + draft.toY * c.h - vr.top;
-        line.setAttribute('x1', x1); line.setAttribute('y1', y1);
-        line.setAttribute('x2', x2); line.setAttribute('y2', y2);
+        const order = isCircuit() ? pts.concat([pts[0]]) : pts;
+        line.setAttribute('points', order.map(p => { const s = toScreen(p); return s.x + ',' + s.y; }).join(' '));
       }
     } else if(draft.type === 'orbit'){
-      place(layer.querySelector('.ah-c'), draft.cx, draft.cy);
+      place(layer.querySelector('.ah-c'), { x: draft.cx, y: draft.cy });
     }
   }
-  function bindHandle(el, keyX, keyY){
-    el.addEventListener('pointerdown', (e) => {
-      if(e.button !== 0) return;
-      e.stopPropagation(); e.preventDefault();
-      el.setPointerCapture(e.pointerId);
-      handleDrag = { el, keyX, keyY, pid: e.pointerId };
-    });
+  function beginDrag(h, e, apply){
+    try{ h.setPointerCapture(e.pointerId); }catch(err){}
+    handleDrag = { pid: e.pointerId, apply };
   }
   function onHandleMove(e){
-    if(!handleDrag || e.pointerId !== handleDrag.pid) return;
+    if(!handleDrag || !draft || e.pointerId !== handleDrag.pid) return;
     const r = document.getElementById('stage').getBoundingClientRect();
     const cp = Utils.toCanvasPoint(e.clientX, e.clientY, r);
     const c = Utils.getCanvasRect();
-    const nx = Utils.clamp((cp.x - c.x) / c.w, -0.5, 1.5);
-    const ny = Utils.clamp((cp.y - c.y) / c.h, -0.5, 1.5);
-    draft[handleDrag.keyX] = nx;
-    draft[handleDrag.keyY] = ny;
+    handleDrag.apply(Utils.clamp((cp.x - c.x) / c.w, -0.5, 1.5), Utils.clamp((cp.y - c.y) / c.h, -0.5, 1.5));
     syncHandles();
     previewSilent();
   }
@@ -1924,19 +2079,79 @@ const Anims = (() => {
   window.addEventListener('pointerup', onHandleUp);
   window.addEventListener('pointercancel', onHandleUp);
 
+  function pointDrag(h, e){
+    const i = +h.dataset.i;
+    beginDrag(h, e, (x, y) => { draft.points[i] = { x, y }; });
+  }
+  function insertPoint(after, p){
+    if(draft.points.length >= MAX_POINTS){ UI.toast('Máximo de ' + MAX_POINTS + ' pontos'); return false; }
+    draft.points.splice(after + 1, 0, p);
+    buildHandles();
+    previewSilent();
+    return true;
+  }
+  function addPoint(){
+    if(!draft || draft.type !== 'move') return;
+    const last = draft.points[draft.points.length - 1];
+    const k = draft.points.length % 2 ? 1 : -1; // alterna para cima e para baixo, para não sobrepor
+    insertPoint(draft.points.length - 1, {
+      x: last.x > 0.85 ? last.x - 0.12 : last.x + 0.08,
+      y: Utils.clamp(last.y + 0.14 * k, 0.05, 0.95),
+    });
+  }
+  function removePoint(i){
+    if(!draft || draft.type !== 'move') return;
+    if(draft.points.length <= 2){ UI.toast('O trajeto precisa de pelo menos 2 pontos'); return; }
+    draft.points.splice(i == null ? draft.points.length - 1 : i, 1);
+    buildHandles();
+    previewSilent();
+  }
+
+  function makeHandle(layer, cls, text, title){
+    const h = document.createElement('div');
+    h.className = 'anim-handle ' + cls;
+    h.textContent = text;
+    h.title = title;
+    layer.appendChild(h);
+    return h;
+  }
   function buildHandles(){
     clearHandles();
     const layer = document.getElementById('anim-layer');
     if(!layer || !draft) return;
-    if(draft.type === 'move'){
-      layer.innerHTML = '<svg style="position:absolute;inset:0;width:100%;height:100%;overflow:visible"><line id="anim-line-el" stroke="var(--accent)" stroke-width="2" stroke-dasharray="6 4"/></svg>'
-        + '<div class="anim-handle ah-a">A</div><div class="anim-handle ah-b">B</div>';
-      bindHandle(layer.querySelector('.ah-a'), 'fromX', 'fromY');
-      bindHandle(layer.querySelector('.ah-b'), 'toX', 'toY');
+    if(draft.type === 'move' && draft.points){
+      layer.innerHTML = '<svg style="position:absolute;inset:0;width:100%;height:100%;overflow:visible"><polyline id="anim-line-el" ' + LINE + '/></svg>';
+      segments().forEach(([i]) => {
+        const h = makeHandle(layer, 'ah-add', '+', 'Arraste para criar um ponto aqui');
+        h.dataset.i = i;
+        h.addEventListener('pointerdown', (e) => {
+          if(e.button !== 0) return;
+          e.stopPropagation(); e.preventDefault();
+          const a = draft.points[i], b = draft.points[(i + 1) % draft.points.length];
+          if(!insertPoint(i, { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 })) return;
+          pointDrag(layer.querySelector('.ah-point[data-i="' + (i + 1) + '"]'), e);
+        });
+      });
+      const n = draft.points.length;
+      draft.points.forEach((p, i) => {
+        const h = makeHandle(layer, 'ah-point ' + (i === 0 ? 'ah-a' : (i === n - 1 ? 'ah-b' : 'ah-mid')),
+          String.fromCharCode(65 + i), 'Arraste para mover · botão direito remove');
+        h.dataset.i = i;
+        h.addEventListener('pointerdown', (e) => {
+          if(e.button !== 0) return;
+          e.stopPropagation(); e.preventDefault();
+          pointDrag(h, e);
+        });
+        h.addEventListener('contextmenu', (e) => { e.preventDefault(); e.stopPropagation(); removePoint(i); });
+      });
       syncHandles();
     } else if(draft.type === 'orbit'){
-      layer.innerHTML = '<div class="anim-handle ah-c">C</div>';
-      bindHandle(layer.querySelector('.ah-c'), 'cx', 'cy');
+      const h = makeHandle(layer, 'ah-c', 'C', 'Centro da órbita');
+      h.addEventListener('pointerdown', (e) => {
+        if(e.button !== 0) return;
+        e.stopPropagation(); e.preventDefault();
+        beginDrag(h, e, (x, y) => { draft.cx = x; draft.cy = y; });
+      });
       syncHandles();
     }
   }
@@ -1948,30 +2163,28 @@ const Anims = (() => {
     if(box) box.classList.add('show');
   }
 
-  /* Per-element animation generator that preserves relative offsets in multi-selection.
-     For 'move': each element moves by the same (dx, dy) delta as the primary element.
-     For 'orbit': each element orbits around a point offset by its relative position from the primary. */
+  // onde o trajeto de um item começa (para manter o espaçamento entre vários)
+  function anchorOf(id){
+    const s = saved.get(id), el = State.elements.get(id);
+    const anim = s ? s.anim : (el && el.anim);
+    if(anim && anim.type === 'move' && anim.points) return anim.points[0];
+    return s ? { x: s.x, y: s.y } : { x: el.x, y: el.y };
+  }
+
+  /* Per-element animation generator that preserves relative offsets in multi-selection. */
   function buildAnimForElement(el, type){
     if(!draft || !draft.type) return null;
-    const primary = primaryEl();
+    const primary = State.elements.get(primaryId) || primaryEl();
     const base = saved.has(el.id) ? saved.get(el.id) : null;
     const baseX = base ? base.x : el.x;
     const baseY = base ? base.y : el.y;
     const baseRot = base ? base.rot : (el.rot || 0);
     if(type === 'move'){
-      const pFromX = draft.fromX != null ? draft.fromX : baseX;
-      const pFromY = draft.fromY != null ? draft.fromY : baseY;
-      const pToX = draft.toX != null ? draft.toX : pFromX + 0.15;
-      const pToY = draft.toY != null ? draft.toY : pFromY;
-      const dx = pToX - pFromX;
-      const dy = pToY - pFromY;
-      const fromX = baseX;
-      const fromY = baseY;
-      const toX = fromX + dx;
-      const toY = fromY + dy;
+      const ref = primary ? anchorOf(primary.id) : anchorOf(el.id);
+      const own = anchorOf(el.id);
       return {
         type: 'move',
-        fromX, fromY, toX, toY,
+        points: draft.points.map(p => ({ x: p.x + own.x - ref.x, y: p.y + own.y - ref.y })),
         duration: Math.max(0.12, draft.duration || 2),
         mode: draft.mode || 'pingpong',
         ease: draft.ease || 'smooth',
@@ -2022,9 +2235,10 @@ const Anims = (() => {
       draft.dir = dirEl ? parseFloat(dirEl.value) : 1;
       draft.baseRot = el.rot || 0;
     } else if(type === 'move'){
-      draft.fromX = el.x; draft.fromY = el.y;
-      draft.toX = Utils.clamp(el.x + 0.15, 0, 1);
-      draft.toY = el.y;
+      if(!draft.points){
+        const a = anchorOf(el.id);
+        draft.points = [{ x: a.x, y: a.y }, { x: a.x > 0.8 ? a.x - 0.2 : a.x + 0.2, y: a.y }];
+      }
       draft.duration = parseFloat(document.getElementById('anim-move-dur').value) || 2;
       draft.mode = document.getElementById('anim-move-mode').value || 'pingpong';
       draft.ease = document.getElementById('anim-move-ease').value || 'smooth';
@@ -2037,8 +2251,8 @@ const Anims = (() => {
       draft.baseAng = 0;
     }
     showCfg(type);
+    previewSilent(true);
     buildHandles();
-    previewSilent();
   }
 
   function readCfg(){
@@ -2062,21 +2276,23 @@ const Anims = (() => {
     }
   }
 
-  function previewSilent(){
+  function remember(id){
+    const el = State.elements.get(id);
+    if(el && !saved.has(id)) saved.set(id, { x: el.x, y: el.y, rot: el.rot || 0, anim: el.anim ? Object.assign({}, el.anim) : null });
+  }
+  function previewSilent(restart){
     if(!draft || !draft.type) return;
     readCfg();
-    const ids = currentIds();
-    ids.forEach(id => {
-      if(!saved.has(id)){
-        const el = State.elements.get(id);
-        if(el) saved.set(id, { x: el.x, y: el.y, rot: el.rot || 0, anim: el.anim ? Object.assign({}, el.anim) : null });
-      }
+    editIds.forEach(id => {
+      remember(id);
       const el = State.elements.get(id);
       if(!el) return;
-      // For move/orbit preview, we must not shift the element from its current position
-      // (otherwise the preview jumps). We save the original, then apply the anim.
       const anim = buildAnimForElement(el, draft.type);
-      if(anim) setAnim(id, anim, { silent: true });
+      if(!anim) return;
+      const keep = !restart && el.anim && el.anim.type === anim.type;
+      if(keep) anim._t0 = el.anim._t0;
+      setAnim(id, anim, { silent: true, keepTime: true });
+      dirty = true;
     });
     applied = false;
   }
@@ -2085,7 +2301,7 @@ const Anims = (() => {
     saved.forEach((s, id) => {
       const el = State.elements.get(id); if(!el) return;
       el.x = s.x; el.y = s.y; el.rot = s.rot;
-      setAnim(id, s.anim, { silent: true });
+      setAnim(id, s.anim, { silent: true, keepTime: true });
       const node = Elements.domNodes.get(id);
       if(node) Elements.positionNode(node, el);
     });
@@ -2095,7 +2311,7 @@ const Anims = (() => {
   function apply(){
     if(!draft || !draft.type){ UI.toast('Escolha um tipo de animação'); return; }
     readCfg();
-    const ids = currentIds();
+    const ids = editIds.filter(id => State.elements.has(id));
     if(!ids.length){ UI.toast('Selecione um item seu'); return; }
     ids.forEach(id => {
       const el = State.elements.get(id); if(!el) return;
@@ -2119,8 +2335,15 @@ const Anims = (() => {
   }
 
   function clearAnim(){
-    const ids = currentIds();
-    ids.forEach(id => setAnim(id, null));
+    const ids = editIds.filter(id => State.elements.has(id));
+    ids.forEach(id => {
+      const el = State.elements.get(id);
+      setAnim(id, null);
+      // o item para onde está, igual para todos
+      Net.send({ type: Net.MSG.EL_UPDATE, id, patch: { x: el.x, y: el.y, rot: el.rot || 0 } });
+      const node = Elements.domNodes.get(id);
+      if(node) Elements.positionNode(node, el);
+    });
     applied = true;
     saved.clear();
     UI.toast('Animação removida');
@@ -2130,15 +2353,22 @@ const Anims = (() => {
   function openEditor(){
     const ids = currentIds();
     if(!ids.length){ UI.toast('Selecione um item seu primeiro'); return; }
+    if(draft && dirty && !applied) restore();
     document.querySelectorAll('.flyout.open').forEach(f => f.classList.remove('open'));
     const fly = document.getElementById('flyout-anim');
     if(fly) fly.classList.add('open');
     draft = { type: null };
     applied = false;
+    dirty = false;
     saved.clear();
+    editIds = ids;
     const el = primaryEl();
-    if(el && el.anim && el.anim.type){
-      draft = Object.assign({}, el.anim);
+    primaryId = el && ids.includes(el.id) ? el.id : ids[0];
+    ids.forEach(remember);
+    const first = State.elements.get(primaryId);
+    if(first && first.anim && first.anim.type){
+      draft = Object.assign({}, first.anim);
+      if(draft.points) draft.points = draft.points.map(p => ({ x: p.x, y: p.y }));
       showCfg(draft.type);
       if(draft.type === 'pulse'){
         const s = document.getElementById('anim-pulse-speed'); if(s) s.value = draft.speed || 1.2;
@@ -2163,9 +2393,12 @@ const Anims = (() => {
 
   function closeEditor(keep){
     if(!draft && !document.getElementById('flyout-anim')?.classList.contains('open')) return;
-    if(!keep && !applied) restore();
+    if(!keep && !applied && dirty) restore();
     draft = null;
     applied = false;
+    dirty = false;
+    handleDrag = null;
+    editIds = [];
     saved = new Map();
     clearHandles();
     const fly = document.getElementById('flyout-anim');
@@ -2173,6 +2406,8 @@ const Anims = (() => {
     document.querySelectorAll('.anim-type-btn').forEach(b => b.classList.remove('active'));
     document.querySelectorAll('.anim-cfg').forEach(el => el.classList.remove('show'));
   }
+  function stored(id){ return draft && dirty && editIds.includes(id) ? saved.get(id) : null; }
+  function isEditing(id){ return !!draft && editIds.includes(id); }
   function isOpen(){ return !!draft || !!(document.getElementById('flyout-anim')?.classList.contains('open')); }
 
   function bind(){
@@ -2181,15 +2416,17 @@ const Anims = (() => {
     });
     ['anim-pulse-speed','anim-pulse-scale','anim-spin-speed','anim-move-dur','anim-orbit-radius','anim-orbit-speed'].forEach(id => {
       const el = document.getElementById(id);
-      if(el) el.addEventListener('input', () => { if(draft) previewSilent(); });
+      if(el) el.addEventListener('input', () => { if(draft) previewSilent(true); });
     });
     ['anim-move-mode','anim-move-ease'].forEach(id => {
       const el = document.getElementById(id);
-      if(el) el.addEventListener('change', () => { if(draft) previewSilent(); });
+      if(el) el.addEventListener('change', () => { if(draft){ previewSilent(true); buildHandles(); } });
     });
     document.querySelectorAll('input[name="anim-spin-dir"], input[name="anim-orbit-dir"]').forEach(el => {
-      el.addEventListener('change', () => { if(draft) previewSilent(); });
+      el.addEventListener('change', () => { if(draft) previewSilent(true); });
     });
+    document.getElementById('anim-point-add').addEventListener('click', addPoint);
+    document.getElementById('anim-point-del').addEventListener('click', () => removePoint(null));
     const ap = document.getElementById('anim-apply');
     if(ap) ap.addEventListener('click', apply);
     const cl = document.getElementById('anim-clear');
@@ -2208,7 +2445,7 @@ const Anims = (() => {
     openEditor();
   }
 
-  return { setAnim, applyRemote, ensureLoop, promptFor, openEditor, closeEditor, isOpen, bind, syncHandles };
+  return { setAnim, applyRemote, adopt, wire, moved, stored, isEditing, ensureLoop, promptFor, openEditor, closeEditor, isOpen, bind, syncHandles };
 })();
 
 
@@ -2219,17 +2456,55 @@ const Chat = (() => {
   const panel = () => document.getElementById('chat-panel');
   const msgs = () => document.getElementById('chat-messages');
   const input = () => document.getElementById('chat-input');
+  let dragged = null; // posição escolhida ao arrastar; sem ela, abre ao lado do botão
+  function place(x, y){
+    const p = panel();
+    p.style.left = Utils.clamp(x, 8, Math.max(8, window.innerWidth - p.offsetWidth - 8)) + 'px';
+    p.style.top = Utils.clamp(y, 8, Math.max(8, window.innerHeight - p.offsetHeight - 8)) + 'px';
+  }
+  function position(){
+    if(dragged){ place(dragged.x, dragged.y); return; }
+    const r = document.getElementById('tool-chat').getBoundingClientRect();
+    place(64, r.top + r.height / 2 - panel().offsetHeight / 2);
+  }
+  function bindDrag(){
+    const head = document.getElementById('chat-header');
+    let grab = null;
+    head.addEventListener('pointerdown', (e) => {
+      if(e.button !== 0 || e.target.closest('button')) return;
+      const r = panel().getBoundingClientRect();
+      grab = { dx: e.clientX - r.left, dy: e.clientY - r.top };
+      try{ head.setPointerCapture(e.pointerId); }catch(err){}
+      e.preventDefault();
+    });
+    head.addEventListener('pointermove', (e) => {
+      if(!grab) return;
+      dragged = { x: e.clientX - grab.dx, y: e.clientY - grab.dy };
+      place(dragged.x, dragged.y);
+    });
+    const release = () => { grab = null; };
+    head.addEventListener('pointerup', release);
+    head.addEventListener('pointercancel', release);
+    window.addEventListener('resize', () => { if(State.chatOpen) position(); });
+    // clicar na tela tira o foco do chat, para os atalhos (Ctrl+Z, Delete) voltarem a valer
+    document.getElementById('stage').addEventListener('pointerdown', () => {
+      if(panel().contains(document.activeElement)) document.activeElement.blur();
+    }, true);
+  }
   function open(){
     State.chatOpen = true;
     State.chatUnread = 0;
     panel().classList.add('open');
+    position();
     const btn = document.getElementById('tool-chat');
-    if(btn) btn.classList.remove('has-unread');
+    if(btn){ btn.classList.remove('has-unread'); btn.classList.add('active'); }
     setTimeout(() => { try{ input().focus(); }catch(e){} }, 50);
   }
   function close(){
     State.chatOpen = false;
     panel().classList.remove('open');
+    const btn = document.getElementById('tool-chat');
+    if(btn) btn.classList.remove('active');
   }
   function toggle(){ if(State.chatOpen) close(); else open(); }
   function append(name, color, text, mine){
@@ -2295,6 +2570,7 @@ const Chat = (() => {
       closeAllFlyoutsSafe();
       toggle();
     });
+    bindDrag();
     document.getElementById('chat-close').addEventListener('click', close);
     document.getElementById('chat-send').addEventListener('click', send);
     document.getElementById('chat-input').addEventListener('keydown', (e) => {
@@ -2316,7 +2592,7 @@ const Net = (() => {
     HELLO:'hello', STATE_SYNC:'state_sync',
     EL_CREATE:'el_create', EL_UPDATE:'el_update', EL_MOVE:'el_move', EL_MOVE_BATCH:'el_move_batch', EL_REMOVE:'el_remove',
     CLEAR_ALL:'clear_all',
-    STROKE_POINT:'stroke_point', STROKE_END:'stroke_end',
+    STROKE_POINT:'stroke_point', STROKE_END:'stroke_end', STROKE_REMOVE:'stroke_remove', STROKE_ADD:'stroke_add', HTML_EVENT:'html_event',
     CURSOR_MOVE:'cursor_move', CURSOR_HIDE:'cursor_hide', CURSOR_CLICK:'cursor_click',
     YT_SYNC:'yt_sync', MEDIA_SYNC:'media_sync', MEDIA_TICK:'media_tick',
     PEER_LEFT:'peer_left',
@@ -2348,6 +2624,40 @@ const Net = (() => {
   let clientReconnectTimer = null;
   let clientRoomMeta = null;
   let clientRoomCode = null;
+  let away = false; // saiu por inatividade: não reconecta sozinho
+
+  // destruir sem que o aviso de "desconectado" reabra a conexão
+  function destroyPeer(){
+    const p = State.peer; State.peer = null;
+    if(p){ p._leaving = true; try{ p.destroy(); }catch(e){} }
+  }
+  function leave(){
+    away = true;
+    clearTimeout(clientReconnectTimer); clientReconnectTimer = null;
+    stopHeartbeat();
+    const c = State.hostConn; State.hostConn = null;
+    try{ if(c) c.close(); }catch(e){}
+    destroyPeer();
+  }
+  function rejoin(){ away = false; scheduleClientReconnect(100); }
+  function ping(){
+    if(State.hostConn && State.hostConn.open) State.hostConn.send({ type: 'ping', t: Date.now(), idle: Presence.idleFor() });
+  }
+  function clientData(d, conn){
+    if(!d || d.type === 'ping') return;
+    if(d.type === 'idle_kick' || d.type === 'replaced'){
+      if(conn === State.hostConn) Presence.goAway(d.type === 'replaced' ? 'replaced' : 'idle');
+      return;
+    }
+    onMessage(d, 'host', conn);
+    if(d.type === MSG.STATE_SYNC) Presence.synced();
+  }
+  function clientClosed(conn){
+    if(State.hostConn !== conn) return; // conexão antiga, já substituída
+    State.hostConn = null;
+    onConnectionState('err', 'Conexão perdida');
+    if(State.role === 'client') scheduleClientReconnect();
+  }
 
   function startHeartbeat(){
     stopHeartbeat();
@@ -2355,9 +2665,7 @@ const Net = (() => {
       try{
         if(State.role === 'host'){
           broadcastAll({ type: 'ping', t: Date.now() });
-        } else if(State.hostConn && State.hostConn.open){
-          State.hostConn.send({ type: 'ping', t: Date.now() });
-        }
+        } else ping();
       }catch(e){}
     }, 8000);
   }
@@ -2389,6 +2697,7 @@ const Net = (() => {
         }
       });
       peer.on('disconnected', () => {
+        if(peer._leaving) return;
         onConnectionState('warn', 'Reconectando...');
         try{ peer.reconnect(); }catch(e){}
       });
@@ -2400,12 +2709,17 @@ const Net = (() => {
       const id = (conn.metadata && conn.metadata.userId) ? conn.metadata.userId : Utils.uid('user');
       conn._userId = id;
       const prev = State.clientConns.get(id);
-      if(prev && prev !== conn){ try{ prev.close(); }catch(e){} }
       State.clientConns.set(id, conn);
+      if(prev && prev !== conn){ // mesma pessoa em outra conexão (recarregou ou duplicou a aba)
+        try{ prev.send({ type: 'replaced' }); }catch(e){}
+        setTimeout(() => { try{ prev.close(); }catch(e){} }, 400);
+      }
+      Presence.hostSeen(id, 0);
       onClientJoined(id, conn.metadata);
     });
     conn.on('data', (d) => {
-      if(d && d.type === 'ping') return;
+      if(d && d.type === 'ping'){ Presence.hostSeen(conn._userId, d.idle); return; }
+      if(d && d.type === 'idle_leave'){ Presence.purge(conn._userId); return; }
       onMessage(d, conn._userId, conn);
     });
     conn.on('close', () => {
@@ -2425,21 +2739,23 @@ const Net = (() => {
       p.on('open', () => { settled = true; State.peer = p; res(p); });
       p.on('error', (e) => { if(!settled){ settled = true; rej(e); } });
       p.on('disconnected', () => {
+        if(p._leaving) return;
         onConnectionState('warn', 'Reconectando...');
         try{ p.reconnect(); }catch(e){}
       });
     });
   }
 
-  function scheduleClientReconnect(){
-    if(clientReconnectTimer) return;
+  function scheduleClientReconnect(delay){
+    if(clientReconnectTimer || away) return;
     if(State.role !== 'client' || !clientRoomCode) return;
     onConnectionState('warn', 'Reconectando...');
     clientReconnectTimer = setTimeout(async () => {
       clientReconnectTimer = null;
       if(State.role !== 'client' || !clientRoomCode) return;
       try{
-        if(State.hostConn){ try{ State.hostConn.close(); }catch(e){} State.hostConn = null; }
+        const stale = State.hostConn; State.hostConn = null;
+        if(stale){ try{ stale.close(); }catch(e){} }
         if(State.peer){
           try{
             if(State.peer.destroyed){ State.peer = null; }
@@ -2460,6 +2776,7 @@ const Net = (() => {
         }, 10000);
         conn.on('open', () => {
           clearTimeout(tm); settled = true;
+          if(away){ conn.close(); return; }
           State.hostConn = conn;
           onConnectionState('ok', 'Reconectado');
           try{
@@ -2467,21 +2784,15 @@ const Net = (() => {
           }catch(e){}
           startHeartbeat();
         });
-        conn.on('data', (d) => {
-          if(d && d.type === 'ping') return;
-          onMessage(d, 'host', conn);
-        });
-        conn.on('close', () => {
-          onConnectionState('err', 'Conexão perdida');
-          scheduleClientReconnect();
-        });
+        conn.on('data', (d) => clientData(d, conn));
+        conn.on('close', () => clientClosed(conn));
         conn.on('error', () => {
           if(!settled){ settled = true; clearTimeout(tm); scheduleClientReconnect(); }
         });
       }catch(e){
         scheduleClientReconnect();
       }
-    }, 1800);
+    }, delay || 1800);
   }
 
   function connectToHost(roomCode, meta){
@@ -2489,6 +2800,7 @@ const Net = (() => {
       onConnectionState('connecting', 'Conectando...');
       clientRoomCode = roomCode;
       clientRoomMeta = meta;
+      away = false;
       try{ if(!State.peer) await createClientPeer(); }catch(e){ rej(e); return; }
       const target = peerIdForRoom(roomCode);
       const conn = State.peer.connect(target, { reliable: true, metadata: meta });
@@ -2500,14 +2812,8 @@ const Net = (() => {
         startHeartbeat();
         res(conn);
       });
-      conn.on('data', (d) => {
-        if(d && d.type === 'ping') return;
-        onMessage(d, 'host', conn);
-      });
-      conn.on('close', () => {
-        onConnectionState('err', 'Conexão perdida');
-        if(State.role === 'client') scheduleClientReconnect();
-      });
+      conn.on('data', (d) => clientData(d, conn));
+      conn.on('close', () => clientClosed(conn));
       conn.on('error', (e) => { clearTimeout(tm); if(!settled){ settled = true; rej(e); } });
     });
   }
@@ -2522,11 +2828,12 @@ const Net = (() => {
     if(State.programMode && msg && msg.type && (
       msg.type === MSG.EL_CREATE || msg.type === MSG.EL_REMOVE || msg.type === MSG.CLEAR_ALL
     )) return;
+    UndoLog.note(msg);
     if(State.role === 'host') handleMessageAsHost(msg, State.myUserId, null);
     else sendToHost(msg);
   }
 
-  return { MSG, init, createHostPeer, connectToHost, broadcast, broadcastAll, sendToHost, send };
+  return { MSG, init, createHostPeer, connectToHost, broadcast, broadcastAll, sendToHost, send, leave, rejoin, ping, destroyPeer };
 })();
 
 /* ---------- MediaCtl (host master) ---------- */
@@ -3009,6 +3316,228 @@ const MediaTick = (() => {
 })();
 
 /* ---------- Elements ---------- */
+/* ---------- HtmlSync: espelha a interação com itens HTML ---------- */
+// Cada tela roda a sua cópia do HTML. O que alguém faz na sua (clicar, arrastar, digitar...)
+// é repetido nas outras, com a mesma semente aleatória, para os sorteios darem igual.
+const HtmlSync = (() => {
+  const logs = new Map(); // id do item -> ações já feitas (para quem entra depois)
+  const MAX_LOG = 800;
+
+  // Esta função roda DENTRO do iframe do HTML (é injetada como texto).
+  function bridgeMain(seed){
+    var state = seed >>> 0, realRandom = Math.random;
+    function rnd(){
+      state = (state + 0x6D2B79F5) >>> 0;
+      var t = state;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    }
+    Math.random = rnd;
+    try{ crypto.getRandomValues = function(a){ var b = new Uint8Array(a.buffer, a.byteOffset, a.byteLength); for(var i = 0; i < b.length; i++) b[i] = rnd() * 256; return a; }; }catch(e){}
+    ['setPointerCapture', 'releasePointerCapture'].forEach(function(n){
+      var o = Element.prototype[n];
+      if(o) Element.prototype[n] = function(id){ try{ o.call(this, id); }catch(e){} };
+    });
+
+    var replaying = false, labelTarget = null, scrolled = new WeakMap(), zoom = 1;
+    function setZoom(z){ zoom = Math.min(4, Math.max(0.25, z)); document.documentElement.style.zoom = zoom; }
+    // Ctrl + rolagem amplia só este HTML, nunca a página do navegador
+    window.addEventListener('wheel', function(e){
+      if(!e.ctrlKey || !e.isTrusted) return;
+      var own = false, block = e.preventDefault.bind(e);
+      e.preventDefault = function(){ own = true; block(); }; // o próprio HTML cuida do zoom?
+      block();
+      var dy = e.deltaY, x = e.clientX, y = e.clientY;
+      later(function(){
+        if(own) return;
+        var before = zoom;
+        setZoom(zoom * Math.exp(-dy * 0.0016));
+        var k = zoom / before; // mantém sob o mouse o mesmo ponto
+        window.scrollTo((window.scrollX + x) * k - x, (window.scrollY + y) * k - y);
+        flush();
+        queue.push({ type: 'zoom', z: zoom });
+        flush();
+      }, 0);
+    }, { capture: true, passive: false });
+    // Movimentos vão em lotes (nenhum é descartado); cliques e teclas saem na hora, na ordem
+    var queue = [], timer = null, later = window.setTimeout.bind(window);
+    function flush(){
+      clearTimeout(timer); timer = null;
+      if(!queue.length) return;
+      parent.postMessage({ __sc: 'ev', list: queue }, '*');
+      queue = [];
+    }
+    var POINTER = ['pointerdown','pointerup','pointermove','pointercancel'];
+    var MOUSE = ['mousedown','mouseup','mousemove','click','dblclick','contextmenu'];
+    var OTHER = ['keydown','keyup','input','change','wheel','scroll'];
+
+    function pathOf(n){
+      var p = [];
+      for(; n && n !== document.documentElement && n.parentElement; n = n.parentElement) p.unshift(Array.prototype.indexOf.call(n.parentElement.children, n));
+      return p;
+    }
+    function find(d){
+      var n = d.eid && document.getElementById(d.eid);
+      if(n) return n;
+      n = document.documentElement;
+      for(var i = 0; i < d.path.length && n; i++) n = n.children[d.path[i]];
+      if(n && n.tagName === d.tag) return n;
+      return (d.x != null && document.elementFromPoint(d.x, d.y)) || document.body || document.documentElement;
+    }
+
+    function capture(e){
+      if(replaying || !e.isTrusted) return;
+      var type = e.type, t = e.target;
+      if(!t || t.nodeType !== 1) t = document.scrollingElement || document.documentElement;
+      var d = { type: type };
+      // clicar num <label> já clica o campo dele: repetir os dois marcaria e desmarcaria
+      if(type === 'click'){
+        if(t === labelTarget) return;
+        var lab = t.closest && t.closest('label');
+        if(lab && lab.control && lab.control !== t){ labelTarget = lab.control; setTimeout(function(){ labelTarget = null; }, 0); }
+      }
+      if(type === 'input' || type === 'change'){
+        var kind = (t.type || '').toLowerCase();
+        // caixas e botões já mudam sozinhos quando o clique é repetido
+        if(kind === 'checkbox' || kind === 'radio' || kind === 'file' || kind === 'password') return;
+        if(t.isContentEditable){ d.editable = true; d.value = t.textContent; }
+        else d.value = t.value;
+      }
+      if(type === 'scroll'){
+        d.sx = t.scrollLeft; d.sy = t.scrollTop;
+        if(scrolled.get(t) === d.sx + ',' + d.sy) return; // é o eco de uma rolagem repetida
+      }
+      d.tag = t.tagName; d.eid = t.id || ''; d.path = pathOf(t);
+      if('clientX' in e){
+        d.x = e.clientX; d.y = e.clientY; d.button = e.button; d.buttons = e.buttons;
+        d.detail = e.detail; d.pid = e.pointerId; d.ptype = e.pointerType;
+      }
+      if(type === 'keydown' || type === 'keyup'){
+        if((t.type || '') === 'password') return;
+        d.key = e.key; d.code = e.code; d.keyCode = e.keyCode; d.repeat = e.repeat;
+      }
+      if('ctrlKey' in e){ d.ctrl = e.ctrlKey; d.shift = e.shiftKey; d.alt = e.altKey; d.meta = e.metaKey; }
+      if(type === 'wheel'){ d.dx = e.deltaX; d.dy = e.deltaY; }
+      var continuous = /move$|^wheel$|^scroll$/.test(type);
+      if(!continuous){
+        d.seed = (realRandom() * 4294967296) >>> 0;
+        state = d.seed;
+      }
+      queue.push(d);
+      if(!continuous) flush();
+      else if(!timer) timer = later(flush, 40);
+    }
+    POINTER.concat(MOUSE, OTHER).forEach(function(type){ window.addEventListener(type, capture, true); });
+
+    function replay(d){
+      if(d.type === 'zoom'){ setZoom(d.z); return; }
+      var t = find(d);
+      var real = { alert: window.alert, confirm: window.confirm, prompt: window.prompt, open: window.open };
+      window.alert = function(){}; window.confirm = function(){ return true; };
+      window.prompt = function(){ return null; }; window.open = function(){ return null; };
+      replaying = true;
+      try{
+        if(d.seed != null) state = d.seed;
+        var o = { bubbles: true, cancelable: true, composed: true, view: window,
+          clientX: d.x || 0, clientY: d.y || 0, screenX: d.x || 0, screenY: d.y || 0,
+          button: d.button || 0, buttons: d.buttons || 0, detail: d.detail || 0,
+          ctrlKey: !!d.ctrl, shiftKey: !!d.shift, altKey: !!d.alt, metaKey: !!d.meta };
+        if(d.type === 'input' || d.type === 'change'){
+          if(d.editable) t.textContent = d.value; else t.value = d.value;
+          t.dispatchEvent(new Event(d.type, { bubbles: true }));
+        } else if(d.type === 'scroll'){
+          scrolled.set(t, d.sx + ',' + d.sy);
+          t.scrollLeft = d.sx; t.scrollTop = d.sy;
+        } else if(d.type === 'keydown' || d.type === 'keyup'){
+          o.key = d.key; o.code = d.code; o.keyCode = d.keyCode; o.which = d.keyCode; o.repeat = d.repeat;
+          t.dispatchEvent(new KeyboardEvent(d.type, o));
+        } else if(d.type === 'wheel'){
+          o.deltaX = d.dx; o.deltaY = d.dy;
+          t.dispatchEvent(new WheelEvent(d.type, o));
+        } else if(d.type.indexOf('pointer') === 0){
+          o.pointerId = d.pid || 1; o.pointerType = d.ptype || 'mouse'; o.isPrimary = true;
+          t.dispatchEvent(new PointerEvent(d.type, o));
+        } else {
+          t.dispatchEvent(new MouseEvent(d.type, o));
+        }
+      }catch(e){}
+      finally{
+        replaying = false;
+        window.alert = real.alert; window.confirm = real.confirm;
+        window.prompt = real.prompt; window.open = real.open;
+      }
+    }
+    window.addEventListener('message', function(m){
+      if(m.source !== parent || !m.data || m.data.__sc !== 'replay') return;
+      m.stopImmediatePropagation();
+      m.data.list.forEach(replay);
+    });
+    window.addEventListener('load', function(){
+      setTimeout(function(){ parent.postMessage({ __sc: 'ready' }, '*'); }, 0);
+    });
+  }
+
+  function seedFor(id){
+    let h = 2166136261;
+    for(let i = 0; i < id.length; i++){ h ^= id.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return h >>> 0;
+  }
+  // Coloca a ponte antes de qualquer script do HTML
+  function wrap(html, id){
+    html = html || '';
+    const tag = '<script>(' + bridgeMain.toString() + ')(' + seedFor(id) + ')<\/script>';
+    const m = html.match(/<head(\s[^>]*)?>/i) || html.match(/<html(\s[^>]*)?>/i) || html.match(/^\s*<!doctype[^>]*>/i);
+    if(!m) return tag + html;
+    const at = m.index + m[0].length;
+    return html.slice(0, at) + tag + html.slice(at);
+  }
+  function frameOf(id){
+    const node = Elements.domNodes.get(id);
+    return node ? node.querySelector('.el-embed iframe') : null;
+  }
+  function post(frame, list){
+    if(frame && frame.contentWindow) frame.contentWindow.postMessage({ __sc: 'replay', list }, '*');
+  }
+  function record(id, list){
+    let log = logs.get(id);
+    if(!log){ log = []; logs.set(id, log); }
+    // passar o mouse por cima não entra no histórico
+    list.forEach(d => { if(!(/move$/.test(d.type) && !d.buttons)) log.push(d); });
+    if(log.length > MAX_LOG) log.splice(0, log.length - MAX_LOG);
+  }
+  // Ação vinda de outra pessoa
+  function apply(id, list){
+    if(!Array.isArray(list) || !State.elements.has(id)) return;
+    record(id, list);
+    const frame = frameOf(id);
+    if(frame && frame.dataset.ready === '1') post(frame, list);
+  }
+  window.addEventListener('message', (e) => {
+    const data = e.data;
+    if(!data || (data.__sc !== 'ev' && data.__sc !== 'ready')) return;
+    const frame = [...document.querySelectorAll('.el-embed iframe')].find(f => f.contentWindow === e.source);
+    if(!frame) return;
+    const id = frame.closest('.el').dataset.id;
+    if(data.__sc === 'ready'){
+      frame.dataset.ready = '1';
+      const log = logs.get(id);
+      if(log && log.length) post(frame, log);
+    } else if(State.role !== 'host' && Array.isArray(data.list)){
+      record(id, data.list);
+      Net.send({ type: Net.MSG.HTML_EVENT, id, list: data.list });
+    }
+  });
+
+  function snapshot(){ return Object.fromEntries(logs); }
+  function load(obj){
+    logs.clear();
+    Object.keys(obj || {}).forEach(id => logs.set(id, obj[id].slice()));
+  }
+  function clear(){ logs.clear(); }
+  return { wrap, apply, snapshot, load, clear };
+})();
+
 const Elements = (() => {
   const layer = document.getElementById('elements-layer');
   const domNodes = new Map();
@@ -3048,6 +3577,7 @@ const Elements = (() => {
   }
   // Atualização leve (só posição) — evita refazer o conteúdo inteiro a cada movimento
   function moveNode(el){
+    el._held = performance.now() + 500; // outra pessoa arrastando: a animação espera
     const node = domNodes.get(el.id);
     if(node) positionNode(node, el); else renderElement(el);
   }
@@ -3076,6 +3606,7 @@ const Elements = (() => {
     t.ghost = !!s.ghost;
     t.programKey = s.programKey || null;
     t.stretch = !!s.stretch;
+    t.flipX = !!s.flipX; t.flipY = !!s.flipY;
     t.v = s.v || 0;
     t.userId = s.userId; t.userName = s.userName; t.userColor = s.userColor;
     t.createdAt = s.createdAt || Date.now();
@@ -3136,6 +3667,7 @@ const Elements = (() => {
     if(DragSession && DragSession.cancel) DragSession.cancel();
     State.elements.forEach((el, id) => { YouTubeSync.destroy(id); MediaCtl.unregister(id); });
     State.elements.clear();
+    HtmlSync.clear();
     domNodes.forEach(n => n.remove());
     domNodes.clear();
     State.selectedElId = null;
@@ -3340,6 +3872,10 @@ const Elements = (() => {
       iframe.setAttribute('referrerpolicy', 'no-referrer');
       wrap.appendChild(iframe);
       frame.appendChild(wrap);
+      const lock = document.createElement('div');
+      lock.className = 'el-lock';
+      lock.innerHTML = '<div class="el-lock-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span>Duplo clique para desbloquear</span></div>';
+      frame.appendChild(lock);
     }
 
     const handle = document.createElement('div'); handle.className = 'el-handle'; frame.appendChild(handle);
@@ -3347,45 +3883,46 @@ const Elements = (() => {
     const drag = document.createElement('div'); drag.className = 'el-drag-handle'; frame.appendChild(drag);
     const del = document.createElement('div'); del.className = 'el-del-handle'; del.textContent = '×'; frame.appendChild(del);
 
+    const low = document.createElement('div');
+    low.className = 'el-low-badge';
+    low.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.7l5.7 5.6a8 8 0 1 1-11.4 0z"/></svg>';
+    node.appendChild(low);
+
     attachInteractions(node, el.id, handle, rot, drag, del);
     return node;
   }
 
-  function charToHtml(c){
-    if(c === ' ') return '&nbsp;';
-    if(c === '\n') return '<br>';
-    if(c === '\t') return '&nbsp;&nbsp;';
-    return Utils.escapeAttr(c);
-  }
   function animateTextContent(txt, newText){
+    let box = txt.querySelector('.el-tx');
+    if(!box){ box = document.createElement('div'); box.className = 'el-tx'; txt.appendChild(box); }
     if(State.role === 'host' && !txt.dataset.hostInit){
       txt.dataset.hostInit = '1';
       txt.dataset.lastText = newText;
-      txt.textContent = newText;
+      box.textContent = newText;
       return;
     }
     const old = txt.dataset.lastText || '';
     if(old === newText) return;
     txt.dataset.lastText = newText;
+    clearTimeout(txt._settle);
 
     if(Math.abs(newText.length - old.length) > 40 || newText.length > 120){
-      txt.textContent = newText;
+      box.textContent = newText;
       return;
     }
 
-    const maxLen = Math.max(old.length, newText.length);
-    let html = '';
-    for(let i = 0; i < maxLen; i++){
+    let html = '', delay = 0;
+    for(let i = 0; i < newText.length; i++){
       const c = newText[i];
-      if(c == null){
-        html += `<span class="ch out" style="animation-delay:${Math.min(i*12,180)}ms">${charToHtml(old[i]||'')}</span>`;
-      } else if(old[i] !== c){
-        html += `<span class="ch" style="animation-delay:${Math.min(i*14,220)}ms">${charToHtml(c)}</span>`;
+      if(c !== old[i] && c.trim()){
+        html += `<span class="ch" style="animation-delay:${delay}ms">${Utils.escapeAttr(c)}</span>`;
+        delay = Math.min(delay + 14, 220);
       } else {
-        html += `<span class="ch" style="animation:none;opacity:1;transform:none">${charToHtml(c)}</span>`;
+        html += c === '\n' ? '\n' : Utils.escapeAttr(c);
       }
     }
-    txt.innerHTML = html || '';
+    box.innerHTML = html;
+    txt._settle = setTimeout(() => { box.textContent = newText; }, 500); // volta a ser texto puro
   }
 
   function fitTextBox(el){
@@ -3401,15 +3938,31 @@ const Elements = (() => {
     const weight = el.content.bold ? '700' : '500';
     const family = el.content.fontFamily || "'Segoe UI', sans-serif";
     const align = el.content.align || 'center';
-    const hPx = Utils.measureTextBox(text, pxW, fontSize, weight, family, align);
+    const hPx = Utils.measureTextBox(text, pxW, fontSize, weight, family, align, el.content.italic ? 'italic' : 'normal');
     const ar = hPx / pxW;
-    el.ar = Math.max(0.03, Math.min(8.0, ar));
+    el.ar = Math.max(0.03, Math.min(40, ar));
     const node = domNodes.get(el.id);
     if(node){
       positionNode(node, el);
       const txt = node.querySelector('.el-text');
       if(txt) txt.style.fontSize = fontSize + 'px';
     }
+  }
+
+  // No Host a opacidade é a real (inclusive 0%). Para os convidados ela nunca passa do mínimo,
+  // para que o item continue encontrável.
+  const GUEST_MIN_OPACITY = 0.2;
+  function applyOpacity(node, el){
+    const op = el.opacity == null ? 1 : el.opacity;
+    if(State.role === 'host'){ node.style.opacity = el.type === 'audio' ? '0' : op; return; }
+    node.style.opacity = '1';
+    node.style.setProperty('--op', Math.max(op, GUEST_MIN_OPACITY));
+    node.classList.toggle('low-opacity', op < GUEST_MIN_OPACITY);
+  }
+
+  function hexAlpha(hex, alpha){
+    const n = parseInt(String(hex).slice(1), 16) || 0;
+    return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${Math.min(1, Math.max(0, +alpha || 0))})`;
   }
 
   function updateNodeContent(node, el){
@@ -3420,8 +3973,10 @@ const Elements = (() => {
     if(el.hidden) node.dataset.hidden = '1';
     else delete node.dataset.hidden;
 
-    node.style.opacity = (el.type === 'audio' && State.role === 'host')
-      ? '0' : (el.opacity == null ? 1 : el.opacity);
+    applyOpacity(node, el);
+    const flip = (el.flipX ? 'x' : '') + (el.flipY ? 'y' : '');
+    if(flip) node.dataset.flip = flip;
+    else delete node.dataset.flip;
 
     const ownerTag = frame.querySelector('.el-owner-tag');
     if(ownerTag){
@@ -3435,9 +3990,7 @@ const Elements = (() => {
     } else if(el.type === 'text'){
       const txt = frame.querySelector('.el-text');
       if(!txt) return;
-      if(document.activeElement !== txt){
-        animateTextContent(txt, el.content.text || '');
-      }
+      animateTextContent(txt, el.content.text || '');
       const baseF = el.content.fontSize || TEXT_BASE_FONT_SIZE;
       const baseW = el.content.baseW || TEXT_BASE_W;
       const scale = baseW ? (el.w / baseW) : 1;
@@ -3447,10 +4000,11 @@ const Elements = (() => {
       txt.style.color = el.content.color || '#ffffff';
       txt.style.fontWeight = el.content.bold ? '700' : '500';
       txt.style.fontFamily = el.content.fontFamily || "'Segoe UI', sans-serif";
-      const align = el.content.align || 'center';
-      txt.style.justifyContent = align === 'left' ? 'flex-start' : (align === 'right' ? 'flex-end' : 'center');
-      txt.style.textAlign = align;
-      txt.style.opacity = (el.content.text || '').trim() === '' ? '0' : '1';
+      txt.style.fontStyle = el.content.italic ? 'italic' : 'normal';
+      txt.style.textDecoration = el.content.underline ? 'underline' : 'none';
+      txt.style.textAlign = el.content.align || 'center';
+      txt.style.background = el.content.bg ? hexAlpha(el.content.bgColor || '#000000', el.content.bgOpacity == null ? 0.6 : el.content.bgOpacity) : '';
+      txt.style.opacity = (el.content.text || '').trim() === '' ? '0' : '';
       if(el.content.outline){
         const ow = Math.max(1, Math.min(12, el.content.outlineWidth || 2));
         const oc = el.content.outlineColor || '#000000';
@@ -3527,7 +4081,7 @@ const Elements = (() => {
         iframe.setAttribute('sandbox', 'allow-scripts allow-forms allow-popups allow-modals');
         iframe.setAttribute('allowtransparency', 'true');
         iframe.style.background = 'transparent';
-        iframe.srcdoc = el.content.html || '';
+        iframe.srcdoc = HtmlSync.wrap(el.content.html, el.id);
       }
     }
   }
@@ -3540,14 +4094,53 @@ const Elements = (() => {
     const cy = c.y + el.y * c.h;
     node.style.width = pxW + 'px';
     node.style.height = pxH + 'px';
-    node.style.transform = `translate(${cx - pxW/2}px, ${cy - pxH/2}px) rotate(${el.rot || 0}deg)`;
+    if(el.type === 'embed'){
+      // Mesmo tamanho interno para todos (como num Host de 1920px), só reduzido na tela:
+      // assim o layout do HTML e a posição dos cliques batem
+      const frame = node.querySelector('.el-embed iframe');
+      if(frame){
+        const lw = Math.max(12, Math.round(el.w * TEXT_DESIGN_W));
+        const k = pxW / lw;
+        frame.style.width = lw + 'px';
+        frame.style.height = Math.round(lw * (el.ar || 1)) + 'px';
+        frame.style.transformOrigin = '0 0';
+        frame.style.transform = `scale(${k})`;
+      }
+    }
+    // Gira sempre pelo caminho mais curto: sem isso, ao passar de 270° para -89°
+    // a transição suave do Host dava uma volta inteira ao contrário
+    const rot = el.rot || 0;
+    node._rot = node._rot == null ? rot : node._rot + ((rot - node._rot) % 360 + 540) % 360 - 180;
+    node.style.transform = `translate(${cx - pxW/2}px, ${cy - pxH/2}px) rotate(${node._rot}deg)`;
   }
   function repositionAll(){
     State.elements.forEach(el => {
       const node = domNodes.get(el.id);
+      if(el.type === 'text') fitTextBox(el);
       if(node){ positionNode(node, el); updateNodeContent(node, el); }
     });
   }
+
+  // Só um HTML fica liberado por vez, e só para quem deu o duplo clique
+  let liveHtml = null;
+  function lockHtml(){
+    if(!liveHtml) return;
+    const frame = liveHtml.querySelector('.el-embed iframe');
+    if(frame && document.activeElement === frame) frame.blur(); // o teclado volta para o overlay
+    liveHtml.classList.remove('html-live');
+    liveHtml = null;
+  }
+  function unlockHtml(node){
+    lockHtml();
+    liveHtml = node;
+    node.classList.add('html-live');
+    const frame = node.querySelector('.el-embed iframe');
+    if(frame) frame.focus();
+  }
+  // clicar em qualquer coisa fora do HTML liberado volta a bloqueá-lo
+  document.addEventListener('pointerdown', (e) => {
+    if(liveHtml && !liveHtml.contains(e.target)) lockHtml();
+  }, true);
 
   function attachInteractions(node, elId, handle, rotHandle, dragHandle, delHandle){
     function select(additive){
@@ -3566,9 +4159,8 @@ const Elements = (() => {
     node.addEventListener('pointerdown', (e) => {
       if(e.pointerType === 'mouse' && e.button !== 0) return;
       if(e.target === handle || e.target === rotHandle || e.target === delHandle || e.target === dragHandle) return;
-      if(e.target.closest && (e.target.closest('.el-video-player-controls') || e.target.closest('.el-audio-play') || e.target.closest('.el-embed') || e.target.tagName === 'AUDIO')) return;
+      if(e.target.closest && (e.target.closest('.el-video-player-controls') || e.target.closest('.el-audio-play') || (node.classList.contains('html-live') && e.target.closest('.el-embed')) || e.target.tagName === 'AUDIO')) return;
       const el = State.elements.get(elId); if(!el) return;
-      if(el.type === 'text' && e.target.classList && e.target.classList.contains('el-text') && e.target.isContentEditable) return;
       if(State.activeTool === 'brush' || State.activeTool === 'eraser') return;
       e.stopPropagation();
       select(e.ctrlKey || e.metaKey || e.shiftKey);
@@ -3582,11 +4174,18 @@ const Elements = (() => {
       DragSession.start('drag', elId, node, e);
     });
 
+    node.addEventListener('dblclick', (e) => {
+      const el = State.elements.get(elId);
+      if(!el || el.type !== 'embed' || State.role === 'host') return;
+      if(State.activeTool === 'brush' || State.activeTool === 'eraser') return;
+      if(e.target === handle || e.target === rotHandle || e.target === delHandle || e.target === dragHandle) return;
+      e.stopPropagation();
+      unlockHtml(node);
+    });
+
     node.addEventListener('contextmenu', (e) => {
       const el = State.elements.get(elId); if(!el) return;
       if(State.role === 'host') return;
-      // texto já em edição: deixa o menu nativo (copiar/colar)
-      if(e.target.isContentEditable) return;
       e.preventDefault();
       if(e.target.tagName === 'AUDIO' || e.target.tagName === 'VIDEO' ||
          (e.target.closest && (e.target.closest('.el-audio-play') || e.target.closest('.el-video-player-controls')))) return;
@@ -3605,49 +4204,9 @@ const Elements = (() => {
         return;
       }
 
-      if(el.type === 'text'){
-        const txt = node.querySelector('.el-text'); if(!txt) return;
-        const r = txt.getBoundingClientRect();
-        const lx = e.clientX - r.left, ly = e.clientY - r.top;
-        const PAD_X = 12, PAD_Y = 8;
-        const inPadding = lx < PAD_X || lx > r.width - PAD_X || ly < PAD_Y || ly > r.height - PAD_Y;
-        if(inPadding){
-          e.stopPropagation();
-          Popup.show(elId, e.clientX, e.clientY);
-          return;
-        }
-        e.stopPropagation();
-        const currentText = (State.elements.get(elId) && State.elements.get(elId).content.text) || '';
-        txt.textContent = currentText;
-        txt.dataset.lastText = currentText;
-        txt.contentEditable = 'true';
-        txt.focus();
-        const sel = window.getSelection();
-        if(sel){ const rg = document.createRange(); rg.selectNodeContents(txt); sel.removeAllRanges(); sel.addRange(rg); }
-        const push = Utils.throttle(() => {
-          const val = (txt.innerText || '').replace(/\u00A0/g, ' ').slice(0, 600);
-          const cur = State.elements.get(elId); if(!cur) return;
-          cur.content.text = val;
-          fitTextBox(cur);
-          Net.send({ type: Net.MSG.EL_UPDATE, id: elId, patch: { content: { text: val } } });
-        }, 120);
-        txt.addEventListener('input', push);
-        txt.addEventListener('blur', () => {
-          txt.contentEditable = 'false';
-          const val = (txt.innerText || '').replace(/\u00A0/g, ' ').slice(0, 600);
-          const cur = State.elements.get(elId);
-          if(cur){
-            cur.content.text = val;
-            txt.dataset.lastText = '';
-            fitTextBox(cur);
-            Net.send({ type: Net.MSG.EL_UPDATE, id: elId, patch: { content: { text: val } } });
-            updateNodeContent(node, cur);
-          }
-        }, { once: true });
-      } else {
-        e.stopPropagation();
-        Popup.show(elId, e.clientX, e.clientY);
-      }
+      // tudo (inclusive o texto escrito) é alterado só na janela do botão direito
+      e.stopPropagation();
+      Popup.show(elId, e.clientX, e.clientY);
     });
 
     handle.addEventListener('pointerdown', (e) => {
@@ -3682,7 +4241,7 @@ const Elements = (() => {
     Net.send({ type: Net.MSG.EL_UPDATE, id, patch });
   }
 
-  return { createElementObject, localAdd, localUpdate, localRemove, clearAllLocal,
+  return { applyOpacity, createElementObject, localAdd, localUpdate, localRemove, clearAllLocal,
            renderElement, repositionAll, getStageSize, domNodes, HOTKEYS,
            positionNode, moveNode, updateNodeContent, finalizeUpdate, throttledMove, throttledResize,
            fitTextBox };
@@ -3710,6 +4269,7 @@ const DragSession = (() => {
   let rotStartAng = 0;
 
   const involved = new Set();
+  let startedAt = 0;
 
   function clearClass(){ if(node){ try{ node.classList.remove('dragging'); }catch(e){} } }
   function releaseCapture(){
@@ -3774,6 +4334,7 @@ const DragSession = (() => {
     takeSnapshots(dragIds);
     primaryStartX = el.x;
     primaryStartY = el.y;
+    startedAt = performance.now();
 
     const r = document.getElementById('stage').getBoundingClientRect();
     const cp = Utils.toCanvasPoint(e.clientX, e.clientY, r);
@@ -3812,12 +4373,17 @@ const DragSession = (() => {
     }
     const _type = type;
     const ids = snapshots.map(s => s.id);
+    const before = snapshots.slice(), held = performance.now() - startedAt;
     reset();
     ids.forEach(id => {
       if(!id) return;
       if(_type === 'drag') Elements.finalizeUpdate(id, { x:true, y:true });
       else if(_type === 'resize') Elements.finalizeUpdate(id, { w:true });
       else if(_type === 'rotate') Elements.finalizeUpdate(id, { rot:true, x:true, y:true });
+    });
+    before.forEach(s => {
+      const el = State.elements.get(s.id);
+      if(el && el.anim) Anims.moved(s.id, el.x - s.x, el.y - s.y, (el.rot || 0) - s.rot, held);
     });
     try{ if(typeof GroupHud !== 'undefined') GroupHud.refresh(); }catch(e){}
   }
@@ -4008,8 +4574,17 @@ const Drawing = (() => {
       color: cur.erase ? 'transparent' : cur.color, size: cur.size, rel: cur.rel, erase: cur.erase, userId: State.myUserId });
   }
   const thrFlush = Utils.throttle(flushPoints, 28);
+  // Soma da opacidade da tela: se a borracha não a mudou, ela não apagou nada
+  function inkAmount(){
+    const d = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+    let total = 0;
+    for(let i = 3; i < d.length; i += 4) total += d[i];
+    return total;
+  }
+  let inkBefore = 0;
   function startLocalStroke(x, y, color, size, erase){
     const c = Utils.getCanvasRect();
+    if(erase) inkBefore = inkAmount();
     cur = { id: Utils.uid('stroke'), points: [{x,y}], color, size, rel: size / c.w, erase: !!erase, userId: State.myUserId };
     strokes.push(cur);
     last = { x, y };
@@ -4028,8 +4603,32 @@ const Drawing = (() => {
   function endLocalStroke(){
     if(!cur) return;
     flushPoints();
-    Net.send({ type: Net.MSG.STROKE_END, strokeId: cur.id });
+    const done = cur;
+    Net.send({ type: Net.MSG.STROKE_END, strokeId: done.id });
     cur = null; last = null;
+    if(done.erase && inkAmount() === inkBefore){
+      // passou só em área vazia: descarta, para o Ctrl+Z não "desfazer nada"
+      removeStroke(done.id);
+      Net.send({ type: Net.MSG.STROKE_REMOVE, strokeId: done.id });
+    } else {
+      Actions.pushHistory({ type:'stroke', data: copyStroke(done) });
+    }
+  }
+  // Retorna os ids dos traços que vinham depois, para recolocar no mesmo lugar ao refazer
+  function removeStroke(id){
+    const i = strokes.findIndex(s => s.id === id);
+    if(i < 0) return null;
+    const after = strokes.slice(i + 1, i + 30).map(s => s.id);
+    strokes.splice(i, 1);
+    redrawAll();
+    return after;
+  }
+  function insertStroke(data, before){
+    if(!data || strokes.some(s => s.id === data.id)) return;
+    let i = -1;
+    for(const id of before || []){ i = strokes.findIndex(s => s.id === id); if(i >= 0) break; }
+    strokes.splice(i < 0 ? strokes.length : i, 0, copyStroke(data));
+    redrawAll();
   }
   function receiveStrokePoint(msg){
     let s = strokes.find(x => x.id === msg.strokeId);
@@ -4044,13 +4643,19 @@ const Drawing = (() => {
       color: s.color, size: s.size, rel: s.rel, erase: !!s.erase, userId: s.userId };
   }
   function getSnapshot(){ return strokes.map(copyStroke); }
+  // apaga o que a pessoa desenhou (a borracha dela fica, senão o que foi apagado voltaria)
+  function removeByUser(userId){
+    const gone = strokes.filter(s => s.userId === userId && !s.erase).map(s => s.id);
+    if(gone.length){ strokes = strokes.filter(s => !gone.includes(s.id)); redrawAll(); }
+    return gone;
+  }
   function loadSnapshot(snap){
     strokes = (snap || []).map(copyStroke);
     redrawAll();
   }
 
   window.addEventListener('resize', Utils.throttle(resizeCanvas, 120));
-  return { resizeCanvas, startLocalStroke, addLocalPoint, endLocalStroke, receiveStrokePoint, clearAll, getSnapshot, loadSnapshot, redrawAll };
+  return { resizeCanvas, startLocalStroke, addLocalPoint, endLocalStroke, receiveStrokePoint, removeStroke, insertStroke, removeByUser, clearAll, getSnapshot, loadSnapshot, redrawAll };
 })();
 
 /* ---------- RemoteCursors ---------- */
@@ -4142,6 +4747,195 @@ const RemoteCursors = (() => {
   return { show, click, hide, hideAll, clearAll: hideAll };
 })();
 
+/* ---------- UndoLog: desfazer/refazer de qualquer alteração minha ---------- */
+const UndoLog = (() => {
+  const base = new Map();     // como cada item estava registrado por último
+  const pending = new Map();  // id -> como era antes das alterações ainda não registradas
+  let timer = 0, applying = false, pointerHeld = false;
+
+  function snap(el){
+    const keep = Anims.stored(el.id); // prévia de animação aberta: vale o que estava antes
+    const source = keep ? keep.anim : el.anim;
+    const anim = source ? Object.assign({}, source) : null;
+    if(anim){ delete anim._t0; delete anim.age; if(anim.points) anim.points = anim.points.map(p => ({ x: p.x, y: p.y })); }
+    const at = keep ? { x: keep.x, y: keep.y, rot: keep.rot } : { x: el.x, y: el.y, rot: el.rot || 0 };
+    const path = !!anim && (anim.type === 'move' || anim.type === 'orbit');
+    const content = Object.assign({}, el.content);
+    if(content.variants) content.variants = Object.assign({}, content.variants);
+    return {
+      // posição/ângulo conduzidos pela animação não contam como alteração
+      x: path ? undefined : at.x, y: path ? undefined : at.y,
+      rot: anim && anim.type === 'spin' ? undefined : at.rot,
+      w: el.w, ar: el.ar, opacity: el.opacity == null ? 1 : el.opacity,
+      hidden: !!el.hidden, stretch: !!el.stretch, flipX: !!el.flipX, flipY: !!el.flipY,
+      groupId: el.groupId || null, _groupOx: el._groupOx || 0, _groupOy: el._groupOy || 0,
+      anim, content, at,
+      type: el.type, programKey: el.programKey || null, createdAt: el.createdAt,
+      userId: el.userId, userName: el.userName, userColor: el.userColor,
+    };
+  }
+  // cópia completa, capaz de recriar o item exatamente como está
+  function full(s){ return Object.assign(s, { x: s.at.x, y: s.at.y, rot: s.at.rot }); }
+  const same = (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b);
+
+  function diff(b, a){
+    const before = {}, after = {};
+    ['x','y','rot','w','ar','opacity','hidden','stretch','flipX','flipY','groupId','_groupOx','_groupOy','anim'].forEach(k => {
+      if(!same(b[k], a[k])){ before[k] = b[k]; after[k] = a[k]; }
+    });
+    new Set([...Object.keys(b.content), ...Object.keys(a.content)]).forEach(k => {
+      if(same(b.content[k], a.content[k])) return;
+      (before.content || (before.content = {}))[k] = b.content[k] === undefined ? null : b.content[k];
+      (after.content || (after.content = {}))[k] = a.content[k] === undefined ? null : a.content[k];
+    });
+    const keys = Object.keys(after);
+    return keys.length && !(keys.length === 1 && keys[0] === 'ar') ? { before, after } : null;
+  }
+
+  function touch(id, isNew){
+    if(!pending.has(id)){
+      if(isNew) pending.set(id, null);
+      else if(base.has(id)) pending.set(id, base.get(id));
+      else { const el = State.elements.get(id); if(el) base.set(id, snap(el)); return; }
+    }
+    schedule();
+  }
+  // toda alteração enviada passa por aqui
+  function note(msg){
+    if(applying || State.role === 'host' || State.programMode || !msg) return;
+    const M = Net.MSG;
+    if(msg.type === M.EL_CREATE) touch(msg.element.id, true);
+    else if(msg.type === M.EL_UPDATE || msg.type === M.EL_MOVE || msg.type === M.EL_REMOVE || msg.type === M.ANIM_SET) touch(msg.id);
+    else if(msg.type === M.EL_MOVE_BATCH) msg.items.forEach(it => touch(it.id));
+  }
+  // alterações dos outros só atualizam o registro (não entram no meu desfazer)
+  function fromNetwork(msg){
+    const M = Net.MSG;
+    const ref = (id) => {
+      if(pending.has(id)) return;
+      const el = State.elements.get(id);
+      if(el) base.set(id, snap(el)); else base.delete(id);
+    };
+    if(msg.type === M.STATE_SYNC){ reset(); State.elements.forEach((el, id) => ref(id)); }
+    else if(msg.type === M.CLEAR_ALL){ reset(); }
+    else if(msg.type === M.EL_CREATE) ref(msg.element.id);
+    else if(msg.type === M.EL_UPDATE || msg.type === M.EL_MOVE || msg.type === M.EL_REMOVE || msg.type === M.ANIM_SET) ref(msg.id);
+    else if(msg.type === M.EL_MOVE_BATCH) (msg.items || []).forEach(it => ref(it.id));
+  }
+
+  // uma sequência seguida (arraste, controle deslizante, digitação) vira um passo só
+  function schedule(){
+    clearTimeout(timer);
+    timer = setTimeout(() => { if(pointerHeld) schedule(); else commit(); }, 600);
+  }
+  function commit(){
+    clearTimeout(timer);
+    if(!pending.size) return;
+    const changes = [];
+    pending.forEach((before, id) => {
+      const el = State.elements.get(id);
+      const after = el ? snap(el) : null;
+      if(el) base.set(id, after); else base.delete(id);
+      if(!before){ if(after) changes.push({ id, before: null, after: full(snap(el)) }); }
+      else if(!after) changes.push({ id, before: full(Object.assign({}, before)), after: null });
+      else { const d = diff(before, after); if(d) changes.push({ id, before: d.before, after: d.after }); }
+    });
+    pending.clear();
+    if(changes.length) push({ type: 'els', changes });
+  }
+  function push(entry){
+    State.history.push(entry);
+    if(State.history.length > 100) State.history.shift();
+    State.future = [];
+  }
+  function reset(){ clearTimeout(timer); base.clear(); pending.clear(); }
+
+  // "limpar tela" também pode ser desfeito
+  function clearEntry(){
+    commit();
+    const changes = [];
+    State.elements.forEach((el, id) => { if(!el.ghost) changes.push({ id, before: full(snap(el)), after: null }); });
+    const strokes = Drawing.getSnapshot();
+    if(changes.length || strokes.length) push({ type: 'clear', changes, strokes });
+    reset();
+  }
+
+  function recreate(id, t){
+    const el = Object.assign({}, t, { id, v: 0, content: Object.assign({}, t.content), x: t.at.x, y: t.at.y, rot: t.at.rot });
+    delete el.at; delete el.anim;
+    if(!el.groupId){ delete el.groupId; delete el._groupOx; delete el._groupOy; }
+    State.removed.delete(id);
+    Elements.localAdd(el, { silent: true });
+    const now = State.elements.get(id); if(!now) return;
+    Net.send({ type: Net.MSG.EL_CREATE, element: JSON.parse(JSON.stringify(now)) });
+    if(t.anim) Anims.setAnim(id, t.anim);
+  }
+  function update(id, target){
+    const patch = {};
+    Object.keys(target).forEach(k => { if(k !== 'at' && target[k] !== undefined) patch[k] = target[k]; });
+    if('anim' in patch){ Anims.setAnim(id, patch.anim); delete patch.anim; }
+    if(patch.content) patch.content = Object.assign({}, patch.content);
+    if(!Object.keys(patch).length) return;
+    Elements.localUpdate(id, patch);
+    Net.send({ type: Net.MSG.EL_UPDATE, id, patch });
+  }
+  function rebuildGroups(gids){
+    gids.forEach(gid => {
+      if(!gid) return;
+      const members = Array.from(State.elements.values()).filter(el => el.groupId === gid);
+      if(members.length){
+        const m = members[0];
+        const group = { id: gid, memberIds: members.map(x => x.id), cx: m.x - (m._groupOx || 0), cy: m.y - (m._groupOy || 0), userId: m.userId };
+        State.groups.set(gid, group);
+        Net.send({ type: Net.MSG.GROUP_CREATE, group });
+      } else if(State.groups.has(gid)){
+        State.groups.delete(gid);
+        Net.send({ type: Net.MSG.GROUP_BREAK, groupId: gid });
+      }
+    });
+  }
+
+  // leva os itens ao estado "antes" (desfazer) ou "depois" (refazer)
+  function apply(entry, side){
+    const other = side === 'before' ? 'after' : 'before';
+    const groups = new Set();
+    applying = true;
+    try{
+      entry.changes.forEach(change => {
+        const id = change.id, target = change[side];
+        let el = State.elements.get(id);
+        if(el && el.groupId) groups.add(el.groupId);
+        if(target && target.groupId) groups.add(target.groupId);
+        if(target === null){
+          if(!el) return;
+          change[other] = full(snap(el)); // guarda como está agora, para voltar igual
+          Elements.localRemove(id, { silent: true });
+          Net.send({ type: Net.MSG.EL_REMOVE, id });
+        } else if(change[other] === null){
+          if(!el) recreate(id, target);
+        } else if(el){
+          update(id, target);
+        }
+        el = State.elements.get(id);
+        if(el) base.set(id, snap(el)); else base.delete(id);
+      });
+      rebuildGroups(groups);
+    } finally { applying = false; }
+    try{ GroupHud.refresh(); }catch(e){}
+    Popup.rebuild();
+  }
+
+  window.addEventListener('pointerdown', () => { commit(); pointerHeld = true; }, true);
+  ['pointerup','pointercancel'].forEach(t => window.addEventListener(t, () => { pointerHeld = false; }, true));
+  window.addEventListener('blur', () => { pointerHeld = false; });
+  window.addEventListener('keydown', (e) => {
+    const t = e.target, typing = t && (t.tagName === 'TEXTAREA' || (t.tagName === 'INPUT' && t.type === 'text'));
+    if(!typing) commit();
+  }, true);
+
+  return { note, fromNetwork, commit, push, reset, apply, clearEntry };
+})();
+
 /* ---------- Actions ---------- */
 const Actions = (() => {
   function createElement(type, content, opts){
@@ -4152,8 +4946,9 @@ const Actions = (() => {
       y: (opts.y == null ? 0.5 : opts.y),
       w: (opts.w == null ? 0.22 : opts.w),
       ar: (opts.ar == null ? 1 : opts.ar),
-      rot: 0, opacity: 1,
-      hidden: false,
+      rot: 0, opacity: opts.opacity == null ? 1 : opts.opacity,
+      hidden: !!opts.hidden,
+      flipX: !!opts.flipX, flipY: !!opts.flipY,
       ghost: !!opts.ghost || State.programMode,
       programKey: opts.programKey || null,
       stretch: !!opts.stretch,
@@ -4164,13 +4959,12 @@ const Actions = (() => {
       v: 0,
     });
     if(type === 'text'){
-      el.content.fontSize = TEXT_BASE_FONT_SIZE;
+      el.content.fontSize = el.content.fontSize || TEXT_BASE_FONT_SIZE;
       el.content.baseW = opts.w || TEXT_BASE_W;
     }
     Elements.localAdd(el);
     if(type === 'text') Elements.fitTextBox(el);
     Net.send({ type: Net.MSG.EL_CREATE, element: el });
-    pushHistory({ type:'create', elId: el.id, data: JSON.parse(JSON.stringify(el)) });
     return el;
   }
   function removeElement(id){
@@ -4179,10 +4973,8 @@ const Actions = (() => {
       ids = Array.from(State.selectedElIds);
     }
     ids.forEach(rid => {
-      const el = State.elements.get(rid);
       Elements.localRemove(rid);
       Net.send({ type: Net.MSG.EL_REMOVE, id: rid });
-      if(el) pushHistory({ type:'remove', elId: rid, data: JSON.parse(JSON.stringify(el)) });
     });
     Selection.clear();
   }
@@ -4207,47 +4999,50 @@ const Actions = (() => {
       if(!el) return;
       Elements.localRemove(id);
       Net.send({ type: Net.MSG.EL_REMOVE, id });
-      pushHistory({ type:'remove', elId: id, data: JSON.parse(JSON.stringify(el)) });
     });
     Selection.clear();
     UI.toast('Recortado');
   }
   function clearScreen(){
+    UndoLog.clearEntry();
     Elements.clearAllLocal();
     Drawing.clearAll();
-    State.history = []; State.future = [];
+    State.ownClear = true; // o aviso que volta do Host não apaga o meu histórico
     Net.send({ type: Net.MSG.CLEAR_ALL });
   }
-  function undo(){
-    const e = State.history.pop(); if(!e) return;
-    State.future.push(e);
-    if(e.type === 'create'){
-      Elements.localRemove(e.elId, {silent:true});
-      Net.send({ type: Net.MSG.EL_REMOVE, id: e.elId });
-    }
-    else if(e.type === 'remove'){
-      State.removed.delete(e.elId);
-      Elements.localAdd(JSON.parse(JSON.stringify(e.data)), {silent:true});
-      Net.send({ type: Net.MSG.EL_CREATE, element: e.data });
-    }
+  // Alguém limpou a tela: os desenhos antigos não devem voltar pelo refazer
+  function forgetStrokes(){
+    State.history = State.history.filter(e => e.type !== 'stroke');
+    State.future = State.future.filter(e => e.type !== 'stroke');
   }
-  function redo(){
-    const e = State.future.pop(); if(!e) return;
-    State.history.push(e);
-    if(e.type === 'create'){
-      State.removed.delete(e.elId);
-      Elements.localAdd(JSON.parse(JSON.stringify(e.data)), {silent:true});
-      Net.send({ type: Net.MSG.EL_CREATE, element: e.data });
+  function step(from, to, side){
+    Drawing.endLocalStroke(); // fecha um traço que ainda esteja sendo desenhado
+    if(Anims.isOpen()) Anims.closeEditor(false);
+    UndoLog.commit();
+    const e = State[from].pop(); if(!e) return;
+    State[to].push(e);
+    const undoing = side === 'before';
+    if(e.type === 'stroke'){
+      if(undoing){
+        e.after = Drawing.removeStroke(e.data.id);
+        Net.send({ type: Net.MSG.STROKE_REMOVE, strokeId: e.data.id });
+      } else {
+        Drawing.insertStroke(e.data, e.after);
+        Net.send({ type: Net.MSG.STROKE_ADD, stroke: e.data, before: e.after });
+      }
+      return;
     }
-    else if(e.type === 'remove'){
-      Elements.localRemove(e.elId, {silent:true});
-      Net.send({ type: Net.MSG.EL_REMOVE, id: e.elId });
-    }
+    UndoLog.apply(e, side);
+    if(e.type === 'clear') e.strokes.forEach(stroke => {
+      if(undoing){ Drawing.insertStroke(stroke); Net.send({ type: Net.MSG.STROKE_ADD, stroke }); }
+      else { Drawing.removeStroke(stroke.id); Net.send({ type: Net.MSG.STROKE_REMOVE, strokeId: stroke.id }); }
+    });
   }
+  function undo(){ step('history', 'future', 'before'); }
+  function redo(){ step('future', 'history', 'after'); }
   function pushHistory(e){
-    State.history.push(e);
-    if(State.history.length > 60) State.history.shift();
-    State.future = [];
+    UndoLog.commit();
+    UndoLog.push(e);
   }
 
   async function addImageFromFile(file, pos){
@@ -4361,25 +5156,25 @@ const Actions = (() => {
       opacity: src.opacity == null ? 1 : src.opacity,
       hidden: false,
       stretch: !!src.stretch,
+      flipX: !!src.flipX, flipY: !!src.flipY,
       content: JSON.parse(JSON.stringify(src.content || {})),
       userId: State.myUserId,
       userName: State.myName,
       userColor: State.myColor,
     });
     if(fresh.type === 'text'){
-      fresh.content.fontSize = TEXT_BASE_FONT_SIZE;
+      fresh.content.fontSize = (src.content && src.content.fontSize) || TEXT_BASE_FONT_SIZE;
       fresh.content.baseW = (src.content && src.content.baseW) || TEXT_BASE_W;
     }
     Elements.localAdd(fresh);
     if(fresh.type === 'text') Elements.fitTextBox(fresh);
     Net.send({ type: Net.MSG.EL_CREATE, element: fresh });
-    pushHistory({ type:'create', elId: fresh.id, data: JSON.parse(JSON.stringify(fresh)) });
     return fresh;
   }
 
   return { createElement, removeElement, clearScreen, undo, redo,
            addImageFromFile, addGifFromFile, addVideoFromFile, addAudioFromFile, addHtmlFromFile, addFileByType,
-           pasteCloneAt, pushHistory, cutSelected };
+           pasteCloneAt, pushHistory, forgetStrokes, cutSelected };
 })();
 
 /* ---------- Programar ---------- */
@@ -4608,12 +5403,15 @@ function buildFullStateSnapshot(){
       id: el.id, type: el.type, x: el.x, y: el.y, w: el.w, ar: el.ar,
       rot: el.rot, opacity: el.opacity, hidden: !!el.hidden,
       stretch: !!el.stretch,
+      flipX: !!el.flipX, flipY: !!el.flipY,
       programKey: el.programKey || null,
+      anim: Anims.wire(el.anim),
       content: el.content, v: el.v,
       userId: el.userId, userName: el.userName, userColor: el.userColor,
       createdAt: el.createdAt
     })),
     strokes: Drawing.getSnapshot(),
+    htmlLogs: HtmlSync.snapshot(),
     version: State.version,
     hostAR: State.hostAR,
   };
@@ -4623,7 +5421,8 @@ function applyFullStateSnapshot(msg){
   Elements.clearAllLocal();
   Drawing.clearAll();
   State.removed.clear();
-  (msg.elements || []).forEach(el => { if(!el.ghost) Elements.localAdd(el, {silent:true}); });
+  HtmlSync.load(msg.htmlLogs);
+  (msg.elements || []).forEach(el => { if(!el.ghost){ Elements.localAdd(el, {silent:true}); Anims.adopt(el.id); } });
   Drawing.loadSnapshot(msg.strokes);
 }
 function onNetworkMessage(msg, from, conn){
@@ -4701,10 +5500,22 @@ function handleMessageAsHost(msg, from, conn){
       Net.broadcastAll({ type: Net.MSG.CLEAR_ALL });
       break;
     case Net.MSG.STROKE_POINT:
-      Drawing.receiveStrokePoint(msg);
+      Drawing.receiveStrokePoint(Object.assign({}, msg, { userId: from }));
       Net.broadcast(Object.assign({}, msg, { userId: from }), from);
       break;
     case Net.MSG.STROKE_END:
+      Net.broadcast(msg, from);
+      break;
+    case Net.MSG.HTML_EVENT:
+      HtmlSync.apply(msg.id, msg.list);
+      Net.broadcast(msg, from);
+      break;
+    case Net.MSG.STROKE_REMOVE:
+      Drawing.removeStroke(msg.strokeId);
+      Net.broadcast(msg, from);
+      break;
+    case Net.MSG.STROKE_ADD:
+      Drawing.insertStroke(msg.stroke, msg.before);
       Net.broadcast(msg, from);
       break;
     case Net.MSG.CURSOR_MOVE:
@@ -4801,9 +5612,16 @@ function handleMessageAsClient(msg, from){
       break;
     }
     case Net.MSG.EL_REMOVE: Elements.localRemove(msg.id, {silent:true}); break;
-    case Net.MSG.CLEAR_ALL: Elements.clearAllLocal(); Drawing.clearAll(); break;
+    case Net.MSG.CLEAR_ALL:
+      Elements.clearAllLocal(); Drawing.clearAll();
+      if(!State.ownClear) Actions.forgetStrokes();
+      State.ownClear = false;
+      break;
     case Net.MSG.STROKE_POINT: Drawing.receiveStrokePoint(msg); break;
     case Net.MSG.STROKE_END: break;
+    case Net.MSG.STROKE_REMOVE: Drawing.removeStroke(msg.strokeId); break;
+    case Net.MSG.HTML_EVENT: HtmlSync.apply(msg.id, msg.list); break;
+    case Net.MSG.STROKE_ADD: Drawing.insertStroke(msg.stroke, msg.before); break;
     case Net.MSG.CURSOR_MOVE:
       if(msg.userId !== State.myUserId) RemoteCursors.show(msg.userId, msg.x, msg.y, msg.color, msg.name, { active: !!msg.active });
       break;
@@ -4833,6 +5651,7 @@ function handleMessageAsClient(msg, from){
       Anims.applyRemote(msg.id, msg.anim);
       break;
   }
+  UndoLog.fromNetwork(msg);
 }
 
 /* ---------- Popup ---------- */
@@ -4892,6 +5711,7 @@ const Popup = (() => {
       hb.classList.toggle('toggled', !!el.hidden);
       hb.innerHTML = (el.hidden ? ICONS.eye : ICONS.eyeOff) + '<span>' + (el.hidden ? 'Oculto' : 'Ocultar do host') + '</span>';
     }
+    bodyEl.querySelectorAll('[data-flip]').forEach(btn => btn.classList.toggle('toggled', !!el[btn.dataset.flip]));
     const lb = bodyEl.querySelector('.ep-btn-loop');
     if(lb && (el.type === 'video' || el.type === 'audio' || el.type === 'youtube')){
       lb.classList.toggle('toggled', !!el.content.loop);
@@ -4914,7 +5734,7 @@ const Popup = (() => {
     opRow.className = 'ep-row';
     opRow.innerHTML = '<span>Opacidade</span>';
     const opSlider = document.createElement('input');
-    opSlider.type = 'range'; opSlider.min = '10'; opSlider.max = '100';
+    opSlider.type = 'range'; opSlider.min = '0'; opSlider.max = '100';
     opSlider.value = Math.round((el.opacity == null ? 1 : el.opacity) * 100);
     const opVal = document.createElement('span'); opVal.textContent = opSlider.value + '%';
     opSlider.addEventListener('input', () => {
@@ -4989,6 +5809,31 @@ const Popup = (() => {
       hb.innerHTML = (next ? ICONS.eye : ICONS.eyeOff) + '<span>' + (next ? 'Oculto' : 'Ocultar do host') + '</span>';
     });
     ctrl.appendChild(hb);
+
+    if(el.type !== 'audio'){
+      [['flipX', 'Virar ↔', 'Espelhar na horizontal'], ['flipY', 'Virar ↕', 'Espelhar na vertical']].forEach(([prop, label, title]) => {
+        const fb = document.createElement('button');
+        fb.className = 'ep-btn' + (el[prop] ? ' toggled' : '');
+        fb.type = 'button';
+        fb.dataset.flip = prop;
+        fb.textContent = label;
+        fb.title = title;
+        fb.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          const next = !el[prop];
+          const targets = (State.selectedElIds && State.selectedElIds.has(el.id) && State.selectedElIds.size > 1)
+            ? Array.from(State.selectedElIds) : [el.id];
+          targets.forEach(tid => {
+            const tel = State.elements.get(tid); if(!tel || tel.type === 'audio') return;
+            tel[prop] = next;
+            Net.send({ type: Net.MSG.EL_UPDATE, id: tid, patch: { [prop]: next } });
+            Elements.renderElement(tel);
+          });
+          fb.classList.toggle('toggled', next);
+        });
+        ctrl.appendChild(fb);
+      });
+    }
 
     if(el.type === 'video' || el.type === 'audio' || el.type === 'youtube'){
       const lb = document.createElement('button');
@@ -5159,6 +6004,86 @@ const Popup = (() => {
       fSel.addEventListener('pointerdown', (e) => e.stopPropagation());
       bodyEl.appendChild(fSel);
 
+      // aplica a alteração aqui, na tela e nos outros
+      const change = (content, extra) => {
+        const cur = State.elements.get(el.id); if(!cur) return;
+        Object.assign(cur, extra || {});
+        Object.assign(cur.content, content);
+        Elements.fitTextBox(cur);
+        Elements.renderElement(cur);
+        Net.send({ type: Net.MSG.EL_UPDATE, id: cur.id, patch: Object.assign({ content }, extra || {}) });
+      };
+      const label = (text) => {
+        const d = document.createElement('div');
+        d.className = 'ep-label'; d.textContent = text;
+        bodyEl.appendChild(d);
+      };
+      const buttons = (list) => {
+        const row = document.createElement('div');
+        row.className = 'ep-btns';
+        list.forEach(([html, title, isOn, onClick]) => {
+          const b = document.createElement('button');
+          b.type = 'button'; b.title = title; b.innerHTML = html;
+          b.className = 'ep-btn ep-btn-small' + (isOn() ? ' toggled' : '');
+          b.addEventListener('click', () => {
+            onClick();
+            Array.from(row.children).forEach((x, i) => x.classList.toggle('toggled', list[i][2]()));
+          });
+          row.appendChild(b);
+        });
+        bodyEl.appendChild(row);
+      };
+      const slider = (text, min, max, value, unit, onInput) => {
+        const row = document.createElement('div');
+        row.className = 'ep-row';
+        const name = document.createElement('span'); name.textContent = text;
+        const input = document.createElement('input');
+        input.type = 'range'; input.min = min; input.max = max; input.value = value;
+        const out = document.createElement('span'); out.textContent = input.value + unit;
+        input.addEventListener('pointerdown', (e) => e.stopPropagation());
+        input.addEventListener('input', () => { out.textContent = input.value + unit; onInput(+input.value); });
+        row.append(name, input, out);
+        bodyEl.appendChild(row);
+      };
+      // tamanho da letra que se vê hoje (arrastar a bolinha também o altera)
+      const sizeNow = () => (el.content.fontSize || TEXT_BASE_FONT_SIZE) * el.w / (el.content.baseW || TEXT_BASE_W);
+
+      label('Estilo');
+      buttons([
+        ['<b>N</b>', 'Negrito', () => !!el.content.bold, () => change({ bold: !el.content.bold })],
+        ['<i>I</i>', 'Itálico', () => !!el.content.italic, () => change({ italic: !el.content.italic })],
+        ['<u>S</u>', 'Sublinhado', () => !!el.content.underline, () => change({ underline: !el.content.underline })],
+      ]);
+      label('Alinhamento');
+      buttons([['left', 'Esquerda'], ['center', 'Centro'], ['right', 'Direita']].map(([v, name]) =>
+        [name, name, () => (el.content.align || 'center') === v, () => change({ align: v })]));
+
+      label('Tamanho');
+      slider('Letra', 8, 200, Math.round(sizeNow()), '', v => change({ fontSize: v, baseW: el.w }));
+      // muda onde o texto quebra de linha, sem mudar o tamanho da letra
+      slider('Largura', 5, 100, Math.round(el.w * 100), '%', v => change({ fontSize: sizeNow(), baseW: v / 100 }, { w: v / 100 }));
+
+      label('Fundo');
+      const bgRow = document.createElement('div');
+      bgRow.className = 'ep-btns';
+      bgRow.style.alignItems = 'center';
+      const bgBtn = document.createElement('button');
+      bgBtn.type = 'button';
+      const paintBg = () => {
+        bgBtn.className = 'ep-btn' + (el.content.bg ? ' toggled' : '');
+        bgBtn.textContent = el.content.bg ? 'Fundo ON' : 'Fundo OFF';
+      };
+      paintBg();
+      bgBtn.addEventListener('click', () => { change({ bg: !el.content.bg }); paintBg(); });
+      const bgColor = document.createElement('input');
+      bgColor.type = 'color'; bgColor.className = 'free-color'; bgColor.title = 'Cor do fundo';
+      bgColor.value = el.content.bgColor || '#000000';
+      bgColor.addEventListener('input', () => { change({ bg: true, bgColor: bgColor.value }); paintBg(); });
+      bgRow.append(bgBtn, bgColor);
+      bodyEl.appendChild(bgRow);
+      slider('Força', 10, 100, Math.round((el.content.bgOpacity == null ? 0.6 : el.content.bgOpacity) * 100), '%',
+        v => { change({ bg: true, bgOpacity: v / 100 }); paintBg(); });
+
       const cLbl = document.createElement('div');
       cLbl.className = 'ep-label'; cLbl.textContent = 'Cor';
       bodyEl.appendChild(cLbl);
@@ -5269,7 +6194,138 @@ const Popup = (() => {
     hide();
   });
 
-  return { show, hide, hideIfTarget, refresh, refreshForHotkey };
+  function rebuild(){
+    if(!targetId) return;
+    const el = State.elements.get(targetId);
+    if(el) build(el); else hide();
+  }
+
+  return { show, hide, hideIfTarget, refresh, refreshForHotkey, rebuild };
+})();
+
+/* ---------- Presence: desconexão por inatividade ---------- */
+const Presence = (() => {
+  // minutos sem mexer até desconectar; o aviso aparece 1 minuto antes
+  const timing = { limit: 20 * 60000, warn: 60000, grace: 20000 };
+  const KEY = 'streamcanvas_session';
+  const box = document.getElementById('presence');
+  const title = document.getElementById('presence-title');
+  const text = document.getElementById('presence-text');
+  const btn = document.getElementById('presence-btn');
+  const pageTitle = document.title;
+  const seen = new Map(); // Host: userId -> última vez que a pessoa mexeu
+  let last = Date.now(), away = null, warning = false, on = false, px = 0, py = 0;
+
+  const session = () => { try{ return JSON.parse(sessionStorage.getItem(KEY)); }catch(e){ return null; } };
+  const save = (data) => { try{ sessionStorage.setItem(KEY, JSON.stringify(data)); }catch(e){} };
+  function forget(){
+    try{ sessionStorage.removeItem(KEY); }catch(e){}
+    on = false; away = null; hide();
+  }
+  function start(){ on = true; away = null; last = Date.now(); hide(); }
+  // enquanto escolhe o nome ainda não conta
+  function idleFor(){ return on ? Date.now() - last : 0; }
+
+  function show(t, body, button){
+    title.textContent = t; text.textContent = body; btn.textContent = button;
+    btn.style.display = button ? '' : 'none';
+    box.classList.remove('hidden');
+  }
+  function hide(){ warning = false; box.classList.add('hidden'); document.title = pageTitle; }
+
+  function goAway(reason){
+    if(away || State.role !== 'client') return;
+    away = reason;
+    if(reason === 'idle') Net.sendToHost({ type: 'idle_leave' });
+    setTimeout(() => Net.leave(), reason === 'idle' ? 300 : 0); // dá tempo do aviso chegar ao Host
+    UI.suspend();
+    UI.setConnState('err', 'Desconectado');
+    document.title = 'Desconectado · ' + pageTitle;
+    if(reason === 'replaced') show('Sala aberta em outra aba', 'Esta aba foi desconectada porque você entrou na sala por outra.', 'Usar esta aba');
+    else show('Você foi desconectado por inatividade', 'O que você tinha colocado na tela foi removido. Mexa o mouse ou clique para voltar.', 'Voltar');
+  }
+  function comeBack(){
+    if(!away || away === 'back') return;
+    away = 'back'; last = Date.now();
+    document.title = pageTitle;
+    show('Voltando para a sala...', 'Reconectando, sem precisar do código.', '');
+    setTimeout(() => Net.rejoin(), 350);
+  }
+  function synced(){ if(away === 'back'){ away = null; last = Date.now(); hide(); UI.toast('Você voltou'); } }
+
+  // a pessoa mexeu no site
+  function activity(){
+    if(!on || away) return;
+    const was = idleFor();
+    last = Date.now();
+    if(warning) hide();
+    if(was > 15000) Net.ping(); // avisa o Host logo
+  }
+  function input(e){
+    if(e.type === 'pointermove'){
+      if(Math.abs(e.clientX - px) + Math.abs(e.clientY - py) < 3) return; // mouse parado
+      px = e.clientX; py = e.clientY;
+    }
+    if(away){
+      if(away === 'idle') comeBack();
+      if(e.type === 'keydown'){ e.stopImmediatePropagation(); e.preventDefault(); }
+      return;
+    }
+    activity();
+  }
+  ['pointermove','pointerdown','keydown','wheel','touchstart','drop','paste'].forEach(t => window.addEventListener(t, input, { capture: true, passive: t !== 'keydown' }));
+  // uso de um item HTML (acontece dentro do quadro dele)
+  window.addEventListener('message', (e) => { if(e.data && e.data.__sc === 'ev') activity(); });
+  document.addEventListener('visibilitychange', () => { if(!document.hidden && away === 'idle') comeBack(); });
+  btn.addEventListener('click', () => { if(away) comeBack(); else activity(); });
+
+  // ---- Host: confere quem sumiu ou está parado
+  function hostSeen(userId, idle){
+    if(!userId) return;
+    const when = Date.now() - (Number(idle) > 0 ? Number(idle) : 0);
+    seen.set(userId, Math.max(seen.get(userId) || 0, when));
+  }
+  // tira a pessoa e tudo o que ela colocou na tela
+  function purge(userId){
+    seen.delete(userId);
+    const conn = State.clientConns.get(userId);
+    if(conn){
+      State.clientConns.delete(userId);
+      try{ conn.send({ type: 'idle_kick' }); }catch(e){}
+      setTimeout(() => { try{ conn.close(); }catch(e){} }, 500);
+    }
+    const ids = [];
+    State.elements.forEach((el, id) => { if(el.userId === userId) ids.push(id); });
+    ids.forEach(id => handleMessageAsHost({ type: Net.MSG.EL_REMOVE, id }, userId, null));
+    Drawing.removeByUser(userId).forEach(strokeId => Net.broadcastAll({ type: Net.MSG.STROKE_REMOVE, strokeId }));
+    State.groups.forEach((g, gid) => {
+      if(g.userId !== userId) return;
+      State.groups.delete(gid);
+      Net.broadcastAll({ type: Net.MSG.GROUP_BREAK, groupId: gid });
+    });
+    RemoteCursors.hide(userId);
+    Net.broadcastAll({ type: Net.MSG.PEER_LEFT, userId });
+    UI.updatePeerBadge();
+  }
+
+  setInterval(() => {
+    if(State.role === 'host'){
+      const now = Date.now();
+      seen.forEach((when, userId) => { if(now - when > timing.limit + timing.grace) purge(userId); });
+      return;
+    }
+    if(State.role !== 'client' || !on || away) return;
+    const left = timing.limit - idleFor();
+    if(left <= 0) return goAway('idle');
+    if(left <= timing.warn){
+      warning = true;
+      const sec = Math.ceil(left / 1000);
+      show('Você ainda está aí?', 'Sem atividade, você será desconectado em ' + sec + ' s e o que colocou na tela será removido.', 'Continuar aqui');
+      document.title = '(' + sec + 's) ' + pageTitle;
+    }
+  }, 1000);
+
+  return { timing, session, save, forget, start, idleFor, goAway, synced, hostSeen, purge };
 })();
 
 /* ---------- UI ---------- */
@@ -5438,15 +6494,16 @@ const UI = (() => {
 
   function resetToGate(){
     try{ localStorage.removeItem('streamcanvas_discord_post_enabled_snapshot'); }catch(e){}
-    try{ if(State.peer) State.peer.destroy(); }catch(e){}
+    Presence.forget(); // saiu por vontade própria
+    Net.destroyPeer();
     try{ DragSession.cancel(); }catch(e){}
     MediaTick.stop();
     exitPlacement();
-    State.peer = null; State.hostConn = null;
+    State.hostConn = null;
     State.clientConns.clear();
     State.role = null; State.roomCode = null;
-    State.elements.clear(); State.removed.clear();
-    State.history = []; State.future = [];
+    State.elements.clear(); State.removed.clear(); HtmlSync.clear();
+    State.history = []; State.future = []; UndoLog.reset();
     State.version = 0;
     State.selectedElId = null;
     State.activeTool = null;
@@ -5487,6 +6544,7 @@ const UI = (() => {
       if(tci) tci.src = 'about:blank';
       const ct = document.getElementById('chat-toast');
       if(ct) ct.classList.remove('show');
+      Chat.close();
     }catch(e){}
     generatedRoomCode = Utils.randomRoomCode();
     myRoomCodeEl.textContent = generatedRoomCode;
@@ -5513,7 +6571,8 @@ const UI = (() => {
 
   window.addEventListener('keydown', (e) => {
     const tag = (e.target && e.target.tagName) || '';
-    const typing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (e.target && e.target.isContentEditable);
+    // controles deslizantes, cor e caixinhas não são digitação: os atalhos continuam valendo
+    const typing = (tag === 'INPUT' && !/^(range|color|checkbox)$/.test(e.target.type)) || tag === 'TEXTAREA' || (tag === 'SELECT' && !((e.ctrlKey || e.metaKey) && /^[zy]$/i.test(e.key))) || (e.target && e.target.isContentEditable);
 
     if(e.key === 'Escape'){
       if(!nameModal.classList.contains('hidden')) return;
@@ -5523,8 +6582,11 @@ const UI = (() => {
       if(typeof Anims !== 'undefined' && Anims.isOpen && Anims.isOpen()){ Anims.closeEditor(false); return; }
       if(State.pendingPlacement){ exitPlacement(); return; }
       if(DragSession.isActive()){ DragSession.cancel(); return; }
-      if(typing) return;
-      if(app.classList.contains('active')) resetToGate();
+      if(!document.getElementById('element-popup').classList.contains('hidden')){ Popup.hide(); return; }
+      if(Object.values(flyouts).some(f => f && f.classList.contains('open'))){ closeAllFlyouts(); return; }
+      if(typing){ e.target.blur(); return; }
+      if(Selection.count() > 0){ Selection.clear(); return; }
+      if(app.classList.contains('active') && !e.repeat && confirm('Sair da sala?')) resetToGate();
       return;
     }
 
@@ -5576,28 +6638,23 @@ const UI = (() => {
         });
         if(items.length){
           State.clipboard = items.length === 1 ? items[0] : { _multi: true, items };
+          e.preventDefault();
+          markSystemClipboard();
           toastMsg(items.length > 1 ? (items.length + ' itens copiados') : 'Copiado');
         }
       }
       return;
     }
     if((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && (e.key === 'x' || e.key === 'X')){
-      if(State.role && State.role !== 'host'){
+      if(State.role && State.role !== 'host' && Selection.count() > 0){
         e.preventDefault();
         Actions.cutSelected();
+        markSystemClipboard();
       }
       return;
     }
-    if((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && (e.key === 'v' || e.key === 'V')){
-      if(State.role && State.role !== 'host' && State.clipboard){
-        e.preventDefault();
-        Actions.pasteCloneAt(State.clipboard, State.mouseStagePos.x, State.mouseStagePos.y);
-        toastMsg('Colado');
-      }
-      return;
-    }
-    if((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && (e.key === 'z' || e.key === 'Z')){
-      if(State.role && State.role !== 'host'){ e.preventDefault(); Actions.undo(); }
+    if((e.ctrlKey || e.metaKey) && !e.altKey && (e.key === 'z' || e.key === 'Z')){
+      if(State.role && State.role !== 'host'){ e.preventDefault(); if(e.shiftKey) Actions.redo(); else Actions.undo(); }
       return;
     }
     if((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && (e.key === 'y' || e.key === 'Y')){
@@ -5763,6 +6820,10 @@ const UI = (() => {
     }
     gateStatus.className = 'gate-status';
     gateStatus.innerHTML = '<span class="spin"></span> Conectando...';
+    // mesma aba na mesma sala (recarregou): volta como a mesma pessoa, sem perguntar nada
+    const saved = Presence.session();
+    const back = saved && saved.code === code ? saved : null;
+    if(back) State.myUserId = back.userId;
     Net.init({
       onMessage: onNetworkMessage,
       onClientJoined: () => {},
@@ -5774,28 +6835,32 @@ const UI = (() => {
       State.role = 'client'; State.roomCode = code;
       finishEntering();
       activateClientUI();
-      const ident = await askGuestIdentity();
+      const ident = back ? { name: back.name, color: back.color } : await askGuestIdentity();
       if(!ident){
-        try{ if(State.peer) State.peer.destroy(); }catch(e){}
-        State.peer = null; State.hostConn = null; State.role = null; State.roomCode = null;
+        Net.destroyPeer();
+        State.hostConn = null; State.role = null; State.roomCode = null;
         gateStatus.className = 'gate-status';
         gateStatus.textContent = '';
         document.getElementById('join-block').classList.remove('hidden');
         return;
       }
       State.myName = ident.name; State.myColor = ident.color;
+      Presence.save({ code, name: ident.name, color: ident.color, userId: State.myUserId });
+      Presence.start();
       Net.sendToHost({ type: Net.MSG.HELLO, userId: State.myUserId, name: State.myName, color: State.myColor });
       toastMsg('Bem-vindo, ' + State.myName);
     }catch(err){
       gateStatus.className = 'gate-status err';
       gateStatus.textContent = 'Sala não encontrada.';
+      if(back) Presence.forget();
     }
   }
 
-  // Link direto: ?sala=123456 preenche o código e conecta sozinho
+  // Link direto (?sala=123456) ou sala desta aba: preenche o código e conecta sozinho
   (function autoJoinFromUrl(){
     let code = '';
     try{ code = (new URLSearchParams(location.search).get('sala') || '').trim(); }catch(e){}
+    if(!code){ const saved = Presence.session(); if(saved) code = saved.code; }
     if(!/^\d{4,8}$/.test(code)) return;
     document.getElementById('join-block').classList.remove('hidden');
     document.getElementById('join-code-input').value = code;
@@ -5919,7 +6984,7 @@ const UI = (() => {
       twitchChatPanel.classList.add('open');
       twitchChatBtn.classList.add('active');
       const lbl = document.getElementById('twitch-chat-btn-label');
-      if(lbl) lbl.textContent = 'Esconder Chat';
+      if(lbl) lbl.textContent = 'Esconder Twitch Chat';
       if(twitchChatIframe && (!twitchChatIframe.src || twitchChatIframe.src === 'about:blank' || twitchChatIframe.src.endsWith('about:blank'))){
         twitchChatIframe.src = twitchChatUrl('daenil');
       }
@@ -5927,7 +6992,7 @@ const UI = (() => {
       twitchChatPanel.classList.remove('open');
       twitchChatBtn.classList.remove('active');
       const lbl = document.getElementById('twitch-chat-btn-label');
-      if(lbl) lbl.textContent = 'Mostrar Chat';
+      if(lbl) lbl.textContent = 'Twitch Chat';
     }
   }
   if(twitchChatBtn){
@@ -5956,6 +7021,25 @@ const UI = (() => {
     Object.values(flyouts).forEach(f => { if(f) f.classList.remove('open'); });
     try{ if(typeof Anims !== 'undefined' && Anims.isOpen && Anims.isOpen()) Anims.closeEditor(false); }catch(e){}
   }
+  // Clicar fora de uma janela aberta pela barra fecha a janela
+  document.addEventListener('pointerdown', (e) => {
+    const t = e.target;
+    const field = document.activeElement;
+    const box = field && field.closest && field.closest('.flyout, #element-popup');
+    if(box && !box.contains(t)) field.blur(); // o teclado (Ctrl+Z, Delete) volta para a tela
+    if(e.button === 1) return; // botão do meio: mover a tela
+    const open = Object.values(flyouts).find(f => f && f.classList.contains('open'));
+    if(!open || open.contains(t)) return;
+    if(t.closest && t.closest('.tool-btn[data-tool], #tool-undo, #tool-redo, #tool-fit')) return; // têm ação própria
+    if(open === flyouts.anim){
+      // os pontos do trajeto e o item animado fazem parte da edição
+      if(t.closest && t.closest('#anim-layer')) return;
+      const node = t.closest && t.closest('.el');
+      if(node && Anims.isEditing(node.dataset.id)) return;
+    }
+    closeAllFlyouts();
+  }, true);
+
   // O círculo tem o mesmo tamanho da área apagada, em qualquer zoom
   function updateEraserCursor(){
     const ec = document.getElementById('eraser-cursor');
@@ -5992,7 +7076,8 @@ const UI = (() => {
         return;
       }
       if(tool === 'brush' || tool === 'eraser'){
-        const active = State.activeTool === tool && State.drawing.active;
+        // com a janela fechada, o botão só a reabre; com ela aberta, desliga a ferramenta
+        const active = State.activeTool === tool && State.drawing.active && flyouts[tool].classList.contains('open');
         closeAllFlyouts();
         if(active) setActiveTool(null);
         else { setActiveTool(tool); State.drawing.active = true; State.drawing.tool = tool; flyouts[tool].classList.add('open'); }
@@ -6082,25 +7167,56 @@ const UI = (() => {
     });
   }
 
+  const textFont = document.getElementById('text-font');
+  TEXT_FONTS.forEach(f => textFont.add(new Option(f, f)));
+  const flags = { italic: false, underline: false, bg: false, hidden: false, flipx: false, flipy: false };
+  Object.keys(flags).forEach(key => {
+    const btn = document.getElementById(key === 'bg' ? 'text-bg-toggle' : 'text-' + key);
+    btn.addEventListener('click', () => {
+      flags[key] = !flags[key];
+      btn.classList.toggle('active', flags[key]);
+      if(key === 'bg') btn.textContent = flags.bg ? 'ON' : 'OFF';
+    });
+  });
+  [['text-size', ''], ['text-width', '%'], ['text-bg-opacity', '%'], ['text-opacity', '%']].forEach(([id, unit]) => {
+    const input = document.getElementById(id);
+    input.addEventListener('input', () => { document.getElementById(id + '-val').textContent = input.value + unit; });
+  });
+  const num = (id) => +document.getElementById(id).value;
+
+  // tudo o que está escolhido no painel (vale para "Adicionar" e para colar texto)
+  function textFromPanel(text){
+    const w = num('text-width') / 100;
+    return {
+      content: {
+        text: text.slice(0, 600),
+        fontSize: num('text-size'),
+        fontFamily: textFont.value,
+        color: selTextColor,
+        bold: textBold,
+        italic: flags.italic,
+        underline: flags.underline,
+        align: textAlign,
+        baseW: w,
+        outline: !!textOutlineOn,
+        outlineColor: (textOutlineColor && textOutlineColor.value) || '#000000',
+        outlineWidth: textOutlineWidth ? parseInt(textOutlineWidth.value, 10) || 2 : 2,
+        bg: flags.bg,
+        bgColor: document.getElementById('text-bg-color').value,
+        bgOpacity: num('text-bg-opacity') / 100,
+      },
+      opts: { w, ar: 0.13, opacity: num('text-opacity') / 100, hidden: flags.hidden, flipX: flags.flipx, flipY: flags.flipy },
+    };
+  }
+
   document.getElementById('btn-add-text').addEventListener('click', () => {
     const raw = document.getElementById('text-content').value;
     if(!raw || !raw.trim()){ toastMsg('Digite um texto'); return; }
-    const w = TEXT_BASE_W;
-    const ow = textOutlineWidth ? parseInt(textOutlineWidth.value, 10) || 2 : 2;
-    const content = {
-      text: raw.slice(0, 600),
-      fontSize: TEXT_BASE_FONT_SIZE,
-      color: selTextColor,
-      bold: textBold,
-      align: textAlign,
-      baseW: w,
-      outline: !!textOutlineOn,
-      outlineColor: (textOutlineColor && textOutlineColor.value) || '#000000',
-      outlineWidth: ow,
-    };
+    const t = textFromPanel(raw);
     document.getElementById('text-content').value = '';
+    document.activeElement && document.activeElement.blur();
     closeAllFlyouts();
-    UI.enterPlacement('text', content, { w, ar: 0.13 });
+    UI.enterPlacement('text', t.content, t.opts);
   });
 
   document.getElementById('btn-add-yt').addEventListener('click', () => {
@@ -6155,6 +7271,7 @@ const UI = (() => {
     canvasView.style.transform = `translate(${State.view.x}px, ${State.view.y}px) scale(${State.view.scale})`;
     updateEraserCursor();
     try{ if(typeof GroupHud !== 'undefined') GroupHud.refresh(); }catch(e){}
+    try{ if(typeof Anims !== 'undefined') Anims.syncHandles(); }catch(e){}
   }
   function resetView(){
     const r = stage.getBoundingClientRect();
@@ -6322,6 +7439,71 @@ const UI = (() => {
     }
   });
 
+  /* ---------- Colar da área de transferência ---------- */
+  function pasteInternal(pos){
+    if(!State.clipboard) return;
+    Actions.pasteCloneAt(State.clipboard, pos.x, pos.y);
+    toastMsg('Colado');
+  }
+  function pasteAsText(text, pos){
+    const t = textFromPanel(text);
+    Actions.createElement('text', t.content, Object.assign(t.opts, { x: pos.x, y: pos.y }));
+    if(text.length > 600) toastMsg('Texto cortado em 600 caracteres');
+  }
+  async function pasteText(text, pos){
+    const link = /^https?:\/\/\S+$/i.test(text) ? text : '';
+    if(link){
+      const yt = Utils.extractYouTubeInfo(link);
+      if(yt.videoId){
+        Actions.createElement('youtube', { videoId: yt.videoId, start: yt.start, loop: false, variants: {} }, { w: 0.32, ar: 0.5625, x: pos.x, y: pos.y });
+        return;
+      }
+      // link direto de imagem/vídeo/áudio: tenta baixar o arquivo
+      if(/\.(png|jpe?g|webp|avif|gif|mp4|webm|mp3|ogg|wav)([?#]\S*)?$/i.test(link)){
+        try{
+          const res = await fetch(link);
+          const blob = res.ok ? await res.blob() : null;
+          if(blob && /^(image|video|audio)\//.test(blob.type)){
+            const name = link.split(/[?#]/)[0].split('/').pop() || 'colado';
+            await Actions.addFileByType(new File([blob], name, { type: blob.type }), pos);
+            return;
+          }
+        }catch(err){}
+        toastMsg('O site não deixou baixar o arquivo; colado como link');
+      }
+    }
+    // código HTML vira item HTML
+    if(/^<(!doctype|html|head|body|div|style|script|canvas|svg|button|section|main)\b/i.test(text) && text.endsWith('>')){
+      await Actions.addHtmlFromFile(new File([text], 'colado.html', { type: 'text/html' }), pos);
+      return;
+    }
+    pasteAsText(text, pos);
+  }
+  document.addEventListener('paste', async (e) => {
+    if(!State.role || State.role === 'host' || !e.clipboardData) return;
+    const t = e.target;
+    // em campos de digitação (chat, textos...) vale o colar normal
+    if(t && (t.isContentEditable || t.tagName === 'TEXTAREA' || (t.tagName === 'INPUT' && !/^(range|color|checkbox)$/.test(t.type)))) return;
+    const files = Array.from(e.clipboardData.files || []);
+    const text = (e.clipboardData.getData('text/plain') || '').trim();
+    // cola onde está o mouse, sem sair da tela
+    const clamp = v => Math.min(0.95, Math.max(0.05, Number.isFinite(v) ? v : 0.5));
+    const pos = { x: clamp(State.mouseStagePos.x), y: clamp(State.mouseStagePos.y) };
+    e.preventDefault();
+    if(text === COPY_MARK){ pasteInternal(pos); return; }
+    // programas como o Word copiam o texto junto com uma "foto" dele: nesse caso vale o texto
+    const useFiles = files.length && (!text || files.some(f => !f.type.startsWith('image/') || text.includes(f.name)));
+    if(useFiles){
+      for(let i = 0; i < files.length; i++){
+        await Actions.addFileByType(files[i], { x: pos.x + i * 0.03, y: pos.y + i * 0.04 });
+      }
+    } else if(text){
+      await pasteText(text, pos);
+    } else {
+      pasteInternal(pos);
+    }
+  });
+
   window.addEventListener('resize', Utils.throttle(() => {
     if(State.role === 'host'){
       const s = Utils.getStageSize();
@@ -6334,7 +7516,17 @@ const UI = (() => {
     }
   }, 100));
 
-  return { toast: toastMsg, registerPeer, nameFor, colorFor, updatePeerBadge, setConnState, resetToGate, updateStageBounds, updateLiveEmbedRect, enterPlacement, exitPlacement, showMediaProgress, finishMediaProgress, hideMediaProgress };
+  // saiu por inatividade: fecha o que estiver aberto e limpa a tela (o Host reenvia tudo na volta)
+  function suspend(){
+    closeAllFlyouts(); exitPlacement(); Popup.hide(); Selection.clear();
+    try{ DragSession.cancel(); }catch(e){}
+    State.drawing.active = false; setActiveTool(null); State.showMouseActive = false;
+    if(State.programMode) Programar.exitEdit();
+    Elements.clearAllLocal(); Drawing.clearAll(); RemoteCursors.hideAll();
+    State.history = []; State.future = []; UndoLog.reset();
+  }
+
+  return { suspend, toast: toastMsg, registerPeer, nameFor, colorFor, updatePeerBadge, setConnState, resetToGate, updateStageBounds, updateLiveEmbedRect, enterPlacement, exitPlacement, showMediaProgress, finishMediaProgress, hideMediaProgress };
 })();
 
 
@@ -6521,7 +7713,7 @@ const SelBar = (() => {
           const el = State.elements.get(id); if(!el) return;
           el.opacity = op;
           const n = Elements.domNodes.get(id);
-          if(n) n.style.opacity = op;
+          if(n) Elements.applyOpacity(n, el);
           pending.set(id, op);
         });
         sendSoon();
@@ -6583,6 +7775,15 @@ const GroupHud = (() => {
   return { refresh };
 })();
 
+// Ctrl + rolagem nunca amplia a página do navegador; na tela ela vale como uma rolagem comum
+window.addEventListener('wheel', (e) => { if(e.ctrlKey) e.preventDefault(); }, { passive: false, capture: true });
+(() => {
+  const setCtrl = on => document.body.classList.toggle('ctrl-held', on);
+  window.addEventListener('keydown', e => { if(e.key === 'Control') setCtrl(true); }, true);
+  window.addEventListener('keyup', e => { if(e.key === 'Control') setCtrl(false); }, true);
+  window.addEventListener('pointermove', e => { if(!e.ctrlKey) setCtrl(false); }, true);
+  window.addEventListener('blur', () => setCtrl(false));
+})();
 try{ Chat.bind(); }catch(e){ console.warn('Chat bind', e); }
 try{ Anims.bind(); }catch(e){ console.warn('Anims bind', e); }
 try{ SelBar.bind(); }catch(e){ console.warn('SelBar bind', e); }
